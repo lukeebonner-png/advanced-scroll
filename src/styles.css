@@ -92,6 +92,8 @@ h1 { font-weight: 500; line-height: 1.15; }
 .trio { max-width: 30rem; margin: 0 auto; text-align: center; }
 .trio h2 { margin: 0; font-family: var(--book); font-weight: 500; font-size: 1.2rem; color: var(--ink); }
 .trio p { margin: 3px 0 0; font-size: .85rem; color: var(--ink-2); text-wrap: balance; }
+/* The accepted-formats sentence starts a new paragraph, half a line (0.71em ≈ 9.7px of 19.3px) below. */
+.trio p + p { margin-top: calc(3px + 0.71em); }
 .license-line { margin: 2.2rem 0 0; font-family: var(--app-font); font-size: .9rem; font-weight: 500; font-variant-numeric: lining-nums; }
 .landing .license-line { margin-top: 0; }
 .license-line a { display: inline-block; min-height: 44px; padding: 8px 4px; color: var(--app); text-decoration: underline; text-underline-offset: 3px; }
@@ -284,3 +286,13 @@ html.book-bar-hidden .book-scroll .pg-n { display: none; }
 .url-limits p:last-child { margin-bottom: 0; }
 .url-limits code { font-size: .9em; }
 .url-limits a { color: var(--app); }
+
+/* Upload: files saved on this device. */
+.save-note { margin: 1rem 0 0; padding: .6rem .8rem; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-soft); color: var(--ink); font-size: .85rem; }
+.saved-list { margin-top: 1.2rem; }
+.saved-list ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.saved-list li { display: flex; align-items: center; gap: 8px; padding: .3rem 0; border-bottom: 1px solid var(--rule); }
+.saved-title { flex: 1; min-width: 0; padding: .45rem 0; color: var(--app); text-decoration: none; overflow-wrap: anywhere; }
+.saved-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.saved-origin { flex: none; font-size: .72rem; color: var(--ink-2); }
+.saved-remove { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--app-line); border-radius: 999px; background: var(--paper); color: var(--ink-2); font: 600 13px var(--app-font); cursor: pointer; }

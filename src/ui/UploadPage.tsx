@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { setUploaded } from '../lib/documents';
 import type { DocumentSource } from '../engine/schema';
 import { ACCEPT, parseFile } from '../parsers';
 import { CORS_ERROR, fileFromUrl, URL_NOTE } from '../lib/urlFile';
+import {
+  fileKey, listSaved, removeSaved, SAVE_FAILED_NOTE, SAVE_QUOTA_NOTE, saveDocument, savedLabel, savedRoute, urlKey, type SavedMeta,
+} from '../lib/saved';
 import { TopBar } from './TopBar';
 
 const FORMATS = [
@@ -23,15 +26,26 @@ export function UploadPage() {
   const [done, setDone] = useState<{ source: DocumentSource; ms: number; name: string } | null>(null);
   const [over, setOver] = useState(false);
   const [link, setLink] = useState('');
+  const [saved, setSaved] = useState<SavedMeta[]>([]);
+  const [saveNote, setSaveNote] = useState('');
+  const [openHref, setOpenHref] = useState('#/read/upload');
 
-  async function take(file: File | undefined) {
+  const refresh = () => listSaved().then(setSaved);
+  useEffect(() => { void refresh(); }, []);
+
+  async function take(file: File | undefined, from?: { key: string; origin: string; fromUrl: boolean }) {
     if (!file) return;
-    setError(''); setDone(null); setBusy(`Reading ${file.name}…`);
+    setError(''); setDone(null); setSaveNote(''); setBusy(`Reading ${file.name}…`);
     const t = performance.now();
     try {
       const source = await parseFile(file, (a, b) => setBusy(`Reading ${file.name}: page ${a} of ${b}`));
       setUploaded(source);
-      setDone({ source, ms: Math.round(performance.now() - t), name: file.name });
+      const ms = Math.round(performance.now() - t);
+      const result = await saveDocument(source, from ?? { key: fileKey(file), origin: file.name, fromUrl: false });
+      setOpenHref(result.ok ? savedRoute(result.id) : '#/read/upload');
+      if (!result.ok) setSaveNote(result.reason === 'quota' ? SAVE_QUOTA_NOTE : SAVE_FAILED_NOTE);
+      await refresh();
+      setDone({ source, ms, name: file.name });
     } catch (e) {
       setError((e as Error).message || 'That file could not be read.');
     } finally {
@@ -45,7 +59,7 @@ export function UploadPage() {
     try {
       const file = await fileFromUrl(link);
       setBusy('');
-      await take(file);
+      await take(file, { key: urlKey(link), origin: link.trim(), fromUrl: true });
     } catch (e) {
       setError((e as Error).message || 'That link could not be loaded.');
       setBusy('');
@@ -81,8 +95,23 @@ export function UploadPage() {
         <div className="summary" role="status">
           <h2>{done.source.manifest.title}</h2>
           <p>{count(done.source.manifest.pageCount, 'page')} · {count(done.source.manifest.wordCount, 'word')} · {count(done.source.subsectionIndex.length, 'subsection')} · parsed in {done.ms.toLocaleString('en-US')} ms</p>
-          <p><a className="btn solid" href="#/read/upload">Open in reader</a></p>
+          <p><a className="btn solid" href={openHref}>Open in reader</a></p>
         </div>
+      )}
+      {saveNote && <p className="save-note" role="status">{saveNote}</p>}
+      {saved.length > 0 && (
+        <section className="saved-list" aria-labelledby="saved-head">
+          <h2 id="saved-head">Saved on this device</h2>
+          <ul>
+            {saved.map(m => (
+              <li key={m.id}>
+                <a className="saved-title" href={savedRoute(m.id)}>{savedLabel(m)}</a>
+                {m.fromUrl && <span className="saved-origin" title={m.origin}>from a link</span>}
+                <button type="button" className="saved-remove" aria-label={`Remove ${m.title}`} onClick={async () => { await removeSaved(m.id); await refresh(); }}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <h2>Formats</h2>
       <table><tbody>{FORMATS.map(([f, how]) => <tr key={f}><th scope="row">{f}</th><td>{how}</td></tr>)}</tbody></table>

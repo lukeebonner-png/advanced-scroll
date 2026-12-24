@@ -2,6 +2,7 @@
 import type { DocumentSource } from '../engine/schema';
 import { clearPage } from './place';
 import { fetchSource } from '../engine/source';
+import { isSavedId, openSaved, SAVED_PREFIX } from './saved';
 
 /** Page counts as each preview's manifest gives them (tests/previews.test.ts holds the two together). */
 const SHIPPED = [
@@ -26,7 +27,7 @@ const cache = new Map<string, Promise<DocumentSource>>();
 export function openDocument(id: string): Promise<DocumentSource> {
   let p = cache.get(id);
   if (!p) {
-    p = id === 'upload'
+    p = isSavedId(id) ? openSaved(id.slice(SAVED_PREFIX.length)) : id === 'upload'
       ? uploaded ? Promise.resolve(uploaded) : Promise.reject(new Error('That file is no longer in memory. Uploads are never stored; choose it again.'))
       : fetchSource(id);
     cache.set(id, p);

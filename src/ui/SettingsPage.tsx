@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { DEFAULTS, saveSettings, useSettings, type Appearance, type TextSize } from '../lib/settings';
 import { ScrollingSettingsControls, SettingHead } from '../advanced-scroll/ScrollingSettings';
 import { getUploaded, PREVIEWS } from '../lib/documents';
 import { savedPage } from '../lib/place';
+import { isSavedId, savedMeta, SAVED_PREFIX } from '../lib/saved';
 import { TopBar } from './TopBar';
 
 const APPEARANCES: { id: Appearance; label: string }[] = [
@@ -27,10 +29,11 @@ function Seg<T extends string | number>({ name, value, options, onChange, classN
 }
 
 /** Where the back chevron leads: Home, or the file (and its page) Settings was opened from. */
-function backTo(done: string): { title: string; page?: string; file: boolean } {
+function backTo(done: string, savedTitle?: string | null): { title: string; page?: string; file: boolean } {
   const [, route = '', id = ''] = done.split('/');
   if (route !== 'read' || !id) return { title: route === 'upload' ? 'Your own file' : 'Home', file: false };
   const docId = decodeURIComponent(id);
+  if (isSavedId(docId)) return { title: savedTitle ?? 'Your file', page: `(page ${savedPage(docId).toLocaleString('en-US')})`, file: true };
   const title = docId === 'upload' ? getUploaded()?.manifest.title ?? 'Your file' : PREVIEWS.find(p => p.id === docId)?.short;
   if (!title) return { title: 'Home', file: false };
   return { title, page: `(page ${savedPage(docId).toLocaleString('en-US')})`, file: true };
@@ -42,7 +45,16 @@ const allDefault = (s: typeof DEFAULTS) => (Object.keys(DEFAULTS) as (keyof type
 export function SettingsPage({ done }: { done: string }) {
   const s = useSettings();
   const size = (v: TextSize) => saveSettings({ textSize: v });
-  const from = backTo(done);
+  const [, route = '', rawId = ''] = done.split('/');
+  const savedId = route === 'read' && isSavedId(decodeURIComponent(rawId)) ? decodeURIComponent(rawId).slice(SAVED_PREFIX.length) : null;
+  const [savedTitle, setSavedTitle] = useState<string | null>(null);
+  useEffect(() => {
+    if (!savedId) return;
+    let live = true;
+    savedMeta(savedId).then(m => { if (live) setSavedTitle(m?.title ?? null); });
+    return () => { live = false; };
+  }, [savedId]);
+  const from = backTo(done, savedTitle);
   const label = from.page ? `${from.title} ${from.page}` : from.title;
   const fromFile = from.file;
   return (
