@@ -100,6 +100,8 @@
 .pc-row.open { color: var(--ink); align-items: baseline; padding-top: 5px; }
 .pc-row.open .pc-row-t { font-size: 1.04em; letter-spacing: .06em; }
 .pc-row, .pc-name, .pc-ruler, .pc-now { z-index: 1; }
+/* Blocks of names away from the band have no boxes (see showNames); the names keep their places. */
+.pc-block.far { display: none; }
 .pd-loupe .pc-name-t { text-align: left; }
 /* The reading dot already sits on this rule. Drawn in the ink, so it reads as part of the type. */
 .pc-ruler { position: absolute; right: 12px; width: 1px; background: color-mix(in srgb, var(--ink) 78%, transparent); }

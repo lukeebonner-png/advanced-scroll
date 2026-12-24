@@ -141,6 +141,20 @@ export function layoutRibbon(marks: readonly { l: number }[], heights: readonly 
   return { tops, ys, height: Math.max(bottom, TOP_PAD) + BOTTOM_PAD };
 }
 
+/** How many of the list's names share a block: the unit they are given or denied boxes in. */
+export const NAME_BLOCK = 32;
+
+/** The first and last blocks of names touching `from`..`to` px down the list (both ends rise with the
+ *  list, so each is a binary search). Always at least one block, the nearest. */
+export function nameBlocks(tops: readonly number[], bottoms: readonly number[], from: number, to: number): [number, number] {
+  const last = tops.length - 1;
+  let lo = 0, hi = last;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (bottoms[mid] < from) lo = mid + 1; else hi = mid; }
+  let a = lo, b = last;
+  while (a < b) { const mid = (a + b + 1) >> 1; if (tops[mid] <= to) a = mid; else b = mid - 1; }
+  return [lo, a];
+}
+
 /** Move the band's headings to the places the measured layout gave them (the frame loop reads them in place). */
 export function setRibbonPlaces(marks: { y: number }[], ys: readonly number[]): void {
   for (let i = 0; i < marks.length; i++) marks[i].y = ys[i];

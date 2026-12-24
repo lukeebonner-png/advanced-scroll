@@ -16,6 +16,10 @@ import { UnitView } from './SectionView';
 
 /** painting cost kept mounted before the far end is let go */
 const KEEP_COST = 9000;
+/** painting cost a jump puts on the page after the unit it lands in (and at least LAND_PAGES pages of it);
+ *  the rest of the window follows as the reader nears an end */
+const LAND_COST = 250;
+const LAND_PAGES = 3;
 const EDGE_PX = 1500;
 
 interface Win { lo: number; hi: number }
@@ -151,9 +155,14 @@ export function Reader({ source, docId, menu, onReady }: { source: DocumentSourc
     busy.current = true;
     try {
       const w = winRef.current;
-      const next: Win = plan === 'extend-down' ? { lo: w!.lo, hi: Math.min(n - 1, i + 2) }
-        : plan === 'extend-up' ? { lo: Math.max(0, i - 2), hi: w!.hi }
-        : { lo: Math.max(0, i - 2), hi: Math.min(n - 1, i + 5) };
+      let next: Win;
+      if (plan === 'extend-down') next = { lo: w!.lo, hi: Math.min(n - 1, i + 2) };
+      else if (plan === 'extend-up') next = { lo: Math.max(0, i - 2), hi: w!.hi };
+      else {
+        // A leap: only what the screen needs, so a sweeping thumb does not wait on pages it has left.
+        next = { lo: Math.max(0, i - 1), hi: i };
+        for (let cost = 0; next.hi < Math.min(n - 1, i + 5) && (cost < LAND_COST || units[next.hi].end - Number(page) < LAND_PAGES);) cost += costs[++next.hi];
+      }
       await ensure(next.lo, next.hi);
       if (g !== gen.current) return true;
       await show(next, plan !== 'replace');
@@ -166,7 +175,7 @@ export function Reader({ source, docId, menu, onReady }: { source: DocumentSourc
       if (g === gen.current) busy.current = false;
     }
     return true;
-  }, [n, costs, loaded, ensure, show, land]);
+  }, [n, units, costs, loaded, ensure, show, land]);
 
   const goToPage = useCallback((page: number) => {
     const i = unitAt(units, page);
@@ -208,7 +217,8 @@ export function Reader({ source, docId, menu, onReady }: { source: DocumentSourc
     const check = () => {
       raf = 0;
       const w = winRef.current;
-      if (!w || busy.current) return;
+      // A held scroll bar asks for its own sections (jumpTo); widening under it only adds work per frame.
+      if (!w || busy.current || document.querySelector('.pdx.is-drag, .pdx.is-box')) return;
       const locked = document.documentElement.classList.contains('book-bar-hidden') || frame.current?.dataset.tocReleased === '1';
       const host = locked && frame.current ? frame.current : document.documentElement;
       const y = pageScrollY(), view = host.clientHeight;

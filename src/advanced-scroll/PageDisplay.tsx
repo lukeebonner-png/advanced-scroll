@@ -23,7 +23,7 @@ import { streamQueue } from './streamQueue';
 import { createThumbChase } from './thumbChase';
 import { gateStep, GATE, type GateConfig, type GateState } from './scrollGate';
 import { buildRail, partAt, placeTitles, thumbClearance } from './pageRail';
-import { buildRibbon, ribbonFromStrips, layoutRibbon, loupeCentre, setRibbonPlaces, ribbonFocus, ribbonHere, ribbonOrdinal } from './pageLoupe';
+import { buildRibbon, ribbonFromStrips, layoutRibbon, nameBlocks, NAME_BLOCK, loupeCentre, setRibbonPlaces, ribbonFocus, ribbonHere, ribbonOrdinal } from './pageLoupe';
 import { followAt, followSmooth, GLIDE_MS, glideToward } from './glide';
 import type { BookOutline } from './outline';
 import { usePlace, type PlaceFeed } from './usePageNow';
@@ -645,7 +645,25 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
   // The names' heights are measured once per ribbon, width and type size (a long title wraps), the
   // list is laid out from them once (layoutRibbon: no name touches the next), and from then on only
   // the blue changes, by a class on one name. Nothing is read or re-placed while scrolling.
+  const midH = useRef(0);
+  // A long book has thousands of headings. The display's show, hide and hold change styles the whole
+  // list inherits, and each section put on the page lays out beside it, so only the blocks of names
+  // near the band are given boxes: the rest are `display: none` (their places are already fixed).
   const names = useRef<{ els: HTMLElement[]; key: string; here: number }>({ els: [], key: '', here: -1 });
+  const blocks = useRef<{ els: HTMLElement[]; tops: number[]; bottoms: number[]; lo: number; hi: number }>({ els: [], tops: [], bottoms: [], lo: 0, hi: -1 });
+  /** Give boxes to the names from a window above the band to a window below it, `top` px down the list. */
+  const showNames = useCallback((top: number) => {
+    const b = blocks.current;
+    if (!b.tops.length) return;
+    const view = midH.current;
+    const [lo, hi] = nameBlocks(b.tops, b.bottoms, top - view, top + view * 2);
+    if (lo === b.lo && hi === b.hi) return;
+    for (let i = b.lo; i <= b.hi; i++) if (i < lo || i > hi) b.els[i].classList.add('far');
+    for (let i = lo; i <= hi; i++) b.els[i].classList.remove('far');
+    b.lo = lo; b.hi = hi;
+  }, []);
+  /** The list's offset as last followed, for windowing it again after the names are measured. */
+  const loupeAt = useRef(0);
   /** Colour the heading the dot is under: two class writes, nothing measured. */
   const markHere = useCallback((at: number) => {
     const n = names.current;
@@ -659,6 +677,8 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
     if (!body) return;
     const els = Array.from(body.querySelectorAll<HTMLElement>('.pc-name'));
     names.current = { els, key: '', here: -1 };
+    const groups = Array.from(body.querySelectorAll<HTMLElement>('.pc-block'));
+    blocks.current = { els: groups, tops: [], bottoms: [], lo: 0, hi: -1 };
     const ruler = body.querySelector<HTMLElement>('.pc-ruler');
     const measure = () => {
       if (!body.clientWidth) return; // not laid out yet: the observer calls again when it is
@@ -666,6 +686,8 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
       const n = names.current;
       if (n.key === key) return;
       n.key = key;
+      // Every name needs its box to be measured.
+      for (const g of groups) g.classList.remove('far');
       const heights = els.map(e => e.offsetHeight);
       const lay = layoutRibbon(list.marks, heights);
       els.forEach((e, i) => { e.style.top = lay.tops[i].toFixed(1) + 'px'; });
@@ -673,6 +695,11 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
       if (ruler) ruler.style.height = lay.height + 'px';
       // The band slides along the same places the names now sit at.
       setRibbonPlaces(ribbonOnBar, lay.ys);
+      const b = blocks.current;
+      b.tops = groups.map((_, k) => lay.tops[k * NAME_BLOCK]);
+      b.bottoms = groups.map((_, k) => { const last = Math.min(els.length, (k + 1) * NAME_BLOCK) - 1; return lay.tops[last] + heights[last]; });
+      b.lo = 0; b.hi = groups.length - 1;
+      showNames(loupeAt.current);
       wakeTick.current();
     };
     measure();
@@ -682,10 +709,9 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
     let gone = false;
     document.fonts?.ready.then(() => { if (!gone) { names.current.key = ''; measure(); } }).catch(() => {});
     return () => { gone = true; ro.disconnect(); };
-  }, [list, ribbonOnBar, magnify]);
+  }, [list, ribbonOnBar, magnify, showNames]);
 
   // The magnifier's window height, and whether the list overflows it, follow resizes only.
-  const midH = useRef(0);
   useLayoutEffect(() => {
     const mid = midEl.current, el = loupeEl.current;
     if (!mid || !el) return;
@@ -767,6 +793,8 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
         const loupeY = !wasShown || reduce || !!drag.current?.box ? followAt(loupe, aim) : followSmooth(loupe, aim, loupeDt, GLIDE_MS);
         wasShown = true;
         // Written only when it changes: a still list costs no style work while the band is up.
+        loupeAt.current = loupeY;
+        showNames(loupeY);
         const lt = `translate3d(0,${(-loupeY).toFixed(1)}px,0)`;
         if (lt !== drawnLoupe) { el.style.transform = lt; drawnLoupe = lt; }
       } else { wasShown = false; drawnLoupe = ''; }
@@ -854,7 +882,7 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
     wakeTick.current = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); raf = 0; wakeTick.current = () => {}; };
-  }, [model, ribbon, ribbonOnBar, rail, aimRail, markHere, hasMarks]);
+  }, [model, ribbon, ribbonOnBar, rail, aimRail, markHere, showNames, hasMarks]);
 
   // The magnifier's list, built once per ribbon. A page, a heading or a drag re-rendering the display
   // then leaves its hundreds of names alone; their places and highlight are written directly.
@@ -862,9 +890,13 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
     <div className="pd-loupe" ref={loupeEl}>
       <div className="pc-body" ref={bodyEl} style={{ height: list.height }}>
         <div className="pc-ruler" style={{ top: 0, height: list.height }} />
-        {list.marks.map((m, i) => (
-          <div key={`n${i}`} className={`pc-name l${m.l}`} style={{ top: m.y - 8 }}>
-            <span className="pc-name-t">{m.t}</span><span className="pc-num">{written.current ? written.current(m.p) : m.p}</span>
+        {Array.from({ length: Math.ceil(list.marks.length / NAME_BLOCK) }, (_, k) => (
+          <div key={`g${k}`} className="pc-block">
+            {list.marks.slice(k * NAME_BLOCK, (k + 1) * NAME_BLOCK).map((m, i) => (
+              <div key={`n${i}`} className={`pc-name l${m.l}`} style={{ top: m.y - 8 }}>
+                <span className="pc-name-t">{m.t}</span><span className="pc-num">{written.current ? written.current(m.p) : m.p}</span>
+              </div>
+            ))}
           </div>
         ))}
       </div>
