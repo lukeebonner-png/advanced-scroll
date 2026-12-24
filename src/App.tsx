@@ -6,6 +6,7 @@ import { SettingsPage } from './ui/SettingsPage';
 import { UploadPage } from './ui/UploadPage';
 import { InstallPage } from './ui/InstallPage';
 import { LicensePage } from './ui/LicensePage';
+import { UrlLimitsPage } from './ui/UrlLimitsPage';
 
 export function App() {
   const [hash, setHash] = useState(location.hash);
@@ -29,5 +30,6 @@ export function App() {
   if (page === 'settings') return <SettingsPage done={opened.current} />;
   if (page === 'install') return <InstallPage />;
   if (page === 'license') return <LicensePage />;
+  if (page === 'url-limits') return <UrlLimitsPage />;
   return <Landing />;
 }

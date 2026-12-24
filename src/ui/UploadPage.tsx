@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { setUploaded } from '../lib/documents';
 import type { DocumentSource } from '../engine/schema';
 import { ACCEPT, parseFile } from '../parsers';
+import { CORS_ERROR, fileFromUrl, URL_NOTE } from '../lib/urlFile';
 import { TopBar } from './TopBar';
 
 const FORMATS = [
@@ -21,6 +22,7 @@ export function UploadPage() {
   const [error, setError] = useState('');
   const [done, setDone] = useState<{ source: DocumentSource; ms: number; name: string } | null>(null);
   const [over, setOver] = useState(false);
+  const [link, setLink] = useState('');
 
   async function take(file: File | undefined) {
     if (!file) return;
@@ -33,6 +35,19 @@ export function UploadPage() {
     } catch (e) {
       setError((e as Error).message || 'That file could not be read.');
     } finally {
+      setBusy('');
+    }
+  }
+
+  async function loadLink() {
+    if (busy) return;
+    setError(''); setDone(null); setBusy('Loading from the link…');
+    try {
+      const file = await fileFromUrl(link);
+      setBusy('');
+      await take(file);
+    } catch (e) {
+      setError((e as Error).message || 'That link could not be loaded.');
       setBusy('');
     }
   }
@@ -50,8 +65,18 @@ export function UploadPage() {
         <span>.txt · .pdf · .md / .markdown · .epub · .html / .htm · .docx · .json</span>
         <input type="file" accept={ACCEPT} disabled={!!busy} onChange={e => { void take(e.target.files?.[0]); e.target.value = ''; }} />
       </label>
+      <form className="url-load" onSubmit={e => { e.preventDefault(); void loadLink(); }}>
+        <label htmlFor="file-url">Or load from a link</label>
+        <div className="url-row">
+          <input id="file-url" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+            placeholder="https://example.com/file.pdf" value={link} disabled={!!busy}
+            onChange={e => setLink(e.target.value)} aria-describedby="file-url-note" />
+          <button type="submit" className="btn solid" disabled={!!busy}>Load</button>
+        </div>
+        <p className="url-note" id="file-url-note">{URL_NOTE} <a href="#/url-limits" className="inline-link">Learn more</a></p>
+      </form>
       {busy && <p className="loading" role="status">{busy}</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <p className="error" role="alert">{error}{error === CORS_ERROR && <> <a href="#/url-limits" className="inline-link">Learn more</a></>}</p>}
       {done && (
         <div className="summary" role="status">
           <h2>{done.source.manifest.title}</h2>

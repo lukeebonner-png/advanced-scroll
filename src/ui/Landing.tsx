@@ -25,7 +25,7 @@ export function Landing() {
         {!installed && <a className="btn" href="#/install">Install</a>}
       </p>
       <section className="trio">
-        <div><h2>No models, no server, open source</h2><p>Indexes come from the document’s own structure by fixed rules. Your files never leave your browser. No AI is used. Code available on GitHub.</p></div>
+        <div><h2>No models, no server, open source</h2><p>Indexes come from the document’s own structure by fixed rules. Your files never leave your browser. No AI is used. Code available on GitHub. Accepts PDF, EPUB, DOCX, TXT, MD, HTML, JSON, and URL <a href="#/url-limits" className="inline-link">(limits apply)</a>.</p></div>
       </section>
       <ShareButton />
       <p className="license-line"><a href="#/license">MIT License · Copyright © 2026 Luke Bonner</a></p>
