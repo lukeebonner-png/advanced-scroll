@@ -158,7 +158,7 @@ describe('Home screen third feature block', () => {
   it('reads the heading and sentences Luke settled on, with no link in the text', () => {
     const trio = html(createElement(Landing)).querySelectorAll('.trio > div');
     const third = trio[trio.length - 1];
-    expect(third.querySelector('h2')?.textContent).toBe('No models, no server, open source');
+    expect(third.querySelector('h2')?.textContent).toBe('No models No servers Open source');
     const ps = third.querySelectorAll('p');
     expect(ps).toHaveLength(2);
     expect(ps[0].textContent).toBe('Indexes come from the document’s own structure by fixed rules. Your files never leave your browser. No AI is used. Code available on GitHub for easy integration into your own projects.');
@@ -180,7 +180,7 @@ describe('simplified Home screen', () => {
     expect(page.querySelector('.lede')?.textContent).toBe('Scroll large files in one stroke, or walk them heading by heading.');
     const blocks = page.querySelectorAll('.trio > div');
     expect(blocks).toHaveLength(1);
-    expect(blocks[0].querySelector('h2')?.textContent).toBe('No models, no server, open source');
+    expect(blocks[0].querySelector('h2')?.textContent).toBe('No models No servers Open source');
     expect(page.textContent).not.toContain('fuzz box');
     expect([...blocks[0].querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(['#/url-limits']);
   });
