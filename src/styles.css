@@ -74,10 +74,9 @@ button, input, select { font: inherit; color: inherit; }
 .wrap { max-width: calc(var(--measure) + 2rem); margin: 0 auto; padding: 0 16px 3rem; }
 
 /* ---------- landing ---------- */
-/* Home: a column at least as tall as the screen, so Share and the license rest at the bottom.
-   Top padding is a little less than before (2.4rem), so the title sits a touch higher. */
-.landing { max-width: 56rem; margin: 0 auto; padding: calc(1.5rem + env(safe-area-inset-top)) 16px 0; text-align: center; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
-.landing > .share-foot { margin-top: auto; }
+/* Home. Top padding is a little less than before (2.4rem), so the title sits a touch higher.
+   Share and the license follow the content in the normal flow (not pinned to the bottom edge). */
+.landing { max-width: 56rem; margin: 0 auto; padding: calc(1.5rem + env(safe-area-inset-top)) 16px calc(0.5rem + env(safe-area-inset-bottom)); text-align: center; }
 h1 { font-weight: 500; line-height: 1.15; }
 .hero h1, .sheet h1 { margin: .4rem 0; font-variant-caps: all-small-caps; font-weight: 400; letter-spacing: .14em; color: var(--ink); font-size: clamp(2rem, 8vw, 3rem); }
 .lede { max-width: 34rem; margin: .4rem auto 1.4rem; }
@@ -92,7 +91,7 @@ h1 { font-weight: 500; line-height: 1.15; }
 .trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.25rem 2rem; text-align: left; }
 .trio h2 { margin: 0; font-family: var(--book); font-weight: 500; font-size: 1.2rem; color: var(--ink); }
 .trio p { margin: 3px 0 0; font-size: .85rem; color: var(--ink-2); }
-.license-line { margin: 2.2rem 0 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); font-family: var(--app-font); font-size: .9rem; font-weight: 500; font-variant-numeric: lining-nums; }
+.license-line { margin: 2.2rem 0 0; font-family: var(--app-font); font-size: .9rem; font-weight: 500; font-variant-numeric: lining-nums; }
 .landing .license-line { margin-top: 0; }
 .license-line a { display: inline-block; min-height: 44px; padding: 8px 4px; color: var(--app); text-decoration: underline; text-underline-offset: 3px; }
 .license-text p { margin: 0 0 .9rem; }
@@ -248,7 +247,7 @@ html.book-bar-hidden .book-scroll .pg-n { display: none; }
 
 
 /* Share (from Common Prayer's live Home screen): an outlined pill above the license line. */
-.share-foot { margin: 2.2rem auto 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: var(--app-font); }
+.share-foot { margin: 1rem auto 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: var(--app-font); }
 .share-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px; max-width: 100%; padding: 10px 18px; border: 0; background: none; color: var(--ink-2); cursor: pointer; border-radius: 999px; font-family: var(--app-font); font-size: 1.05rem; font-weight: 500; letter-spacing: .01em; line-height: 1.15; }
 .share-btn > span { text-align: center; }
 .share-btn:hover, .share-btn:focus-visible { color: var(--app); }
@@ -260,5 +259,6 @@ html.book-bar-hidden .book-scroll .pg-n { display: none; }
 @media (prefers-reduced-motion: reduce) { .share-copied { transition: none; } }
 @media print { .share-foot { display: none; } }
 .share-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 100%; min-width: 0; }
-.share-btn.github-link.pill-outline { width: 48px; min-width: 48px; padding-left: 0; padding-right: 0; text-decoration: none; }
-.github-link svg { width: 1.625rem; height: 1.625rem; fill: currentColor; stroke: none; }
+/* The GitHub link is the same outlined pill as Share, with the mark and the word GitHub. */
+.github-link { text-decoration: none; }
+.github-link svg { fill: currentColor; stroke: none; }

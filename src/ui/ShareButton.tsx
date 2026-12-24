@@ -96,6 +96,7 @@ export function ShareButton() {
         </button>
         <a className="share-btn github-link pill-outline" href="https://github.com/lukeebonner-png/advanced-scroll" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
           <GitHubMark />
+          <span>GitHub</span>
         </a>
       </div>
       <span className={`share-copied${copied ? ' on' : ''}`} aria-live="polite">{copied ? 'Link copied' : ''}</span>

@@ -68,12 +68,14 @@ describe('Share button on the Home screen', () => {
     expect(gh.getAttribute('rel')).toBe('noopener noreferrer');
     expect(gh.getAttribute('aria-label')).toBe('GitHub');
     expect(gh.getAttribute('title')).toBe('GitHub');
-    expect(gh.textContent).toBe('');
+    expect(gh.textContent).toBe('GitHub');
+    expect(gh.querySelector('span')?.textContent).toBe('GitHub');
     expect(gh.querySelector('svg path')).not.toBeNull();
     expect(foot.nextElementSibling?.classList.contains('license-line')).toBe(true);
     const css = readFileSync('src/styles.css', 'utf8');
     expect(css).toMatch(/\.share-row \{[^}]*justify-content: center; gap: 8px;/);
-    expect(css).toMatch(/\.share-btn\.github-link\.pill-outline \{ width: 48px;/);
+    expect(css).not.toMatch(/margin-top: auto/);
+    expect(css).not.toMatch(/github-link[^}]*width: 48px/);
   });
 
   it('is styled like Common Prayer: 48px outlined pill, ink-2, app color on hover/focus', () => {
