@@ -45,14 +45,35 @@ describe('the Settings page', () => {
     expect([r.getAttribute('min'), r.getAttribute('max'), r.getAttribute('step')]).toEqual(['1', '8', '1']);
     expect(page.querySelector('select')).toBeNull();
   });
-  it('has no navigation in the body, and Reset all to defaults at the end', () => {
+  it('groups the controls under Display, Scrolling and App, one level deep', () => {
+    expect([...page.querySelectorAll('.settings h2')].map(h => h.textContent)).toEqual(['Display', 'Scrolling', 'App']);
+    const groups = [...page.querySelectorAll('.settings section.set-group')];
+    expect(groups.map(g => g.getAttribute('aria-labelledby'))).toEqual(['set-display', 'set-scrolling', 'set-app']);
+    for (const g of groups) expect(g.querySelector('section, h3, h4')).toBeNull();
+    const names = (g: Element) => [...g.querySelectorAll('.set-label')].map(l => l.textContent);
+    expect(names(groups[0])).toEqual(['Text size', 'Appearance', 'Retain original document font', 'Match UI to document font']);
+    expect(names(groups[1])).toEqual(['Magnifying fuzz box', 'Scroll bar fuzz box', 'Auto-show on fast scroll', 'Fast-scroll sensitivity', 'Magnifier fade']);
+    expect(groups[2].querySelector('a.btn')!.getAttribute('href')).toBe('#/install');
+  });
+  it('keeps every control, its per-setting reset, and the radiogroup, switch and slider roles', () => {
+    expect(page.querySelectorAll('[role=radiogroup]')).toHaveLength(2);
+    expect([...page.querySelectorAll('input[role=switch]')].map(i => i.getAttribute('aria-label')))
+      .toEqual(['Retain original document font', 'Match UI to document font', 'Magnifying fuzz box', 'Scroll bar fuzz box', 'Auto-show on fast scroll']);
+    expect(page.querySelectorAll('input[type=range]')).toHaveLength(2);
+    const resets = [...page.querySelectorAll('button.set-reset')].map(b => b.getAttribute('aria-label'));
+    expect(resets).toEqual(['Text size', 'Appearance', 'Retain original document font', 'Match UI to document font',
+      'Magnifying fuzz box', 'Scroll bar fuzz box', 'Auto-show on fast scroll', 'Fast-scroll sensitivity', 'Magnifier fade']
+      .map(n => 'Reset ' + n + ' to default'));
+    expect(page.querySelector('section[aria-labelledby="set-app"] a')!.textContent).toBe('Install');
+    expect(page.querySelector('.set-end button')!.textContent).toBe('Reset all to defaults');
+  });
+  it('has only the permanent Install link in the body, and Reset all to defaults at the end', () => {
     expect(page.querySelector('nav')).toBeNull();
     expect(page.querySelector('.set-nav')).toBeNull();
-    expect(page.querySelector('.settings a')).toBeNull();
+    expect([...page.querySelectorAll('.settings a')].map(a => [a.textContent, a.getAttribute('href')])).toEqual([['Install', '#/install']]);
     expect(page.textContent).not.toContain('Back to reading');
     expect(page.textContent).not.toContain('Done');
     expect(page.querySelector('.set-end button')!.textContent).toBe('Reset all to defaults');
-    expect(page.querySelectorAll('.settings a')).toHaveLength(0);
   });
 });
 

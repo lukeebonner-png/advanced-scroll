@@ -9,6 +9,7 @@ import { App } from '../src/App';
 import { detectPlatform } from '../src/lib/install';
 import { InstallPage, orderGuides } from '../src/ui/InstallPage';
 import { Landing } from '../src/ui/Landing';
+import { SettingsPage } from '../src/ui/SettingsPage';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const html = (el: React.ReactElement) => { const d = document.createElement('div'); d.innerHTML = renderToStaticMarkup(el); return d; };
@@ -105,8 +106,8 @@ describe('the Install app page', () => {
     expect(page.querySelector('main a, main button')).toBeNull();
     expect(page.querySelectorAll('.install-guide .install-steps')).toHaveLength(4);
   });
-  it('the service worker cache is advanced-scroll-v19', () => {
-    expect(readFileSync('public/sw.js', 'utf8')).toContain("const VERSION = 'v19';");
+  it('the service worker cache is advanced-scroll-v20', () => {
+    expect(readFileSync('public/sw.js', 'utf8')).toContain("const VERSION = 'v20';");
   });
 });
 
@@ -148,5 +149,29 @@ describe('the #/install route', () => {
     expect(el.querySelector('.landing')).toBeNull();
     await act(async () => { location.hash = '#/'; window.dispatchEvent(new HashChangeEvent('hashchange')); });
     expect(el.querySelector('.landing')).not.toBeNull();
+  });
+});
+
+describe('the permanent Settings Install button', () => {
+  it('links to #/install in a browser tab with no install prompt', () => {
+    const page = html(createElement(SettingsPage, { done: '#/' }));
+    const link = page.querySelector('section[aria-labelledby="set-app"] a');
+    expect(link?.textContent).toBe('Install');
+    expect(link?.getAttribute('href')).toBe('#/install');
+  });
+  it('stays visible when running standalone or after appinstalled fires', async () => {
+    Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+    const el = document.body.appendChild(document.createElement('div'));
+    let root: ReturnType<typeof createRoot> | undefined;
+    try {
+      await act(async () => { root = createRoot(el); root.render(createElement(SettingsPage, { done: '#/' })); });
+      await act(async () => { window.dispatchEvent(new Event('appinstalled')); });
+      const link = el.querySelector('section[aria-labelledby="set-app"] a');
+      expect(link?.textContent).toBe('Install');
+      expect(link?.getAttribute('href')).toBe('#/install');
+    } finally {
+      act(() => root?.unmount()); el.remove();
+      Object.defineProperty(navigator, 'standalone', { value: undefined, configurable: true });
+    }
   });
 });

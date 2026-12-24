@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DEFAULTS, saveSettings, useSettings, type Appearance, type TextSize } from '../lib/settings';
-import { ResetSetting, ScrollingSettingsControls, SettingHead } from '../advanced-scroll/ScrollingSettings';
+import { ResetSetting, ScrollingSettingsControls } from '../advanced-scroll/ScrollingSettings';
 import { getUploaded, PREVIEWS } from '../lib/documents';
 import { savedPage } from '../lib/place';
 import { isSavedId, savedMeta, SAVED_PREFIX } from '../lib/saved';
@@ -81,25 +81,32 @@ export function SettingsPage({ done }: { done: string }) {
         <h1>Settings</h1>
         <p className="set-lede">Saved on this device.</p>
 
-        <section aria-labelledby="set-text">
-          <SettingHead id="set-text" title="Text size" atDefault={s.textSize === DEFAULTS.textSize} onReset={() => saveSettings({ textSize: DEFAULTS.textSize })} />
-          <div className="set-text-picks" role="radiogroup" aria-label="Text size">
-            <Seg name="text" value={s.textSize} options={[{ id: 'device', label: 'Match device' }]} onChange={size} />
-            <Seg name="text" className="set-text-steps" value={s.textSize} options={STEPS.map(n => ({ id: n, label: String(n) }))} onChange={size} />
-          </div>
-          <p className="set-hint">Match device follows the text size on your phone or computer. 1 to 5 stay the same on this device. Match device is the default.</p>
-        </section>
+        <section className="set-group" aria-labelledby="set-display">
+          <h2 className="set-group-head" id="set-display">Display</h2>
 
-        <section aria-labelledby="set-appearance">
-          <SettingHead id="set-appearance" title="Appearance" atDefault={s.appearance === DEFAULTS.appearance} onReset={() => saveSettings({ appearance: DEFAULTS.appearance })} />
-          <div role="radiogroup" aria-label="Appearance">
-            <Seg name="appearance" value={s.appearance} options={APPEARANCES} onChange={appearance => saveSettings({ appearance })} />
+          <div className="set-item" role="group" aria-labelledby="set-text">
+            <div className="set-head">
+              <span className="set-label" id="set-text">Text size</span>
+              <ResetSetting name="Text size" atDefault={s.textSize === DEFAULTS.textSize} onReset={() => saveSettings({ textSize: DEFAULTS.textSize })} />
+            </div>
+            <div className="set-text-picks" role="radiogroup" aria-label="Text size">
+              <Seg name="text" value={s.textSize} options={[{ id: 'device', label: 'Match device' }]} onChange={size} />
+              <Seg name="text" className="set-text-steps" value={s.textSize} options={STEPS.map(n => ({ id: n, label: String(n) }))} onChange={size} />
+            </div>
+            <p className="set-hint">Match device follows the text size on your phone or computer. 1 to 5 stay the same on this device. Match device is the default.</p>
           </div>
-          <p className="set-hint">Match device follows the light or dark setting on your phone or computer. Choosing Light or Dark keeps it that way on this device only.</p>
-        </section>
 
-        <section aria-labelledby="set-font">
-          <h2 id="set-font">Font</h2>
+          <div className="set-item" role="group" aria-labelledby="set-appearance">
+            <div className="set-head">
+              <span className="set-label" id="set-appearance">Appearance</span>
+              <ResetSetting name="Appearance" atDefault={s.appearance === DEFAULTS.appearance} onReset={() => saveSettings({ appearance: DEFAULTS.appearance })} />
+            </div>
+            <div role="radiogroup" aria-label="Appearance">
+              <Seg name="appearance" value={s.appearance} options={APPEARANCES} onChange={appearance => saveSettings({ appearance })} />
+            </div>
+            <p className="set-hint">Match device follows the light or dark setting on your phone or computer. Choosing Light or Dark keeps it that way on this device only.</p>
+          </div>
+
           <FontSwitch id="set-original-font" label="Retain original document font" checked={s.retainOriginalFont}
             hint="Shows an imported document in its original font, or a close match on this device, when the PDF, EPUB, DOCX, HTML or JSON file names one. Otherwise, and when off, the text is in EB Garamond. On is the default."
             atDefault={s.retainOriginalFont === DEFAULTS.retainOriginalFont} onChange={retainOriginalFont => saveSettings({ retainOriginalFont })}
@@ -110,9 +117,15 @@ export function SettingsPage({ done }: { done: string }) {
             onReset={() => saveSettings({ matchUiToDocFont: DEFAULTS.matchUiToDocFont })} />
         </section>
 
-        <section aria-labelledby="set-scrolling">
-          <h2 id="set-scrolling">Scrolling</h2>
+        <section className="set-group" aria-labelledby="set-scrolling">
+          <h2 className="set-group-head" id="set-scrolling">Scrolling</h2>
           <ScrollingSettingsControls value={s} onChange={saveSettings} />
+        </section>
+
+        <section className="set-group" aria-labelledby="set-app">
+          <h2 className="set-group-head" id="set-app">App</h2>
+          <p className="set-field set-install"><a className="btn" href="#/install">Install</a></p>
+          <p className="set-hint">Always available here, even if the Install button on Home is hidden.</p>
         </section>
 
         <section className="set-end">

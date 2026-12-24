@@ -353,3 +353,25 @@ html[data-ui-font] :is(.pdx, .appbar.bookbar, .drawer) { --book: var(--doc-font)
 html[data-ui-font] .pdx { font-family: var(--book); }
 html[data-ui-font] :is(.pdx, .pd-loupe, .pc-col, .pd-num, .appbar.bookbar, .toc) { font-variant-numeric: normal; font-feature-settings: normal; }
 html[data-ui-font] .pc-num { font-variant-numeric: tabular-nums; }
+
+/* ---------- settings groups: Display, Scrolling, App (one level of grouping) ---------- */
+/* Group headers are clearly larger than the controls they hold. */
+.settings .set-group { padding: 1.5rem 0 1.1rem; border-top: 1px solid var(--rule); }
+.settings .set-group > .set-group-head { font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; text-transform: none; color: var(--ink); margin: 0 0 .35rem; }
+/* Controls inside a group share one level: .set-label + its reset, with light dividers between them. */
+.settings .set-item { padding: .8rem 0 .95rem; }
+.settings .set-item > .set-head { margin-bottom: .6rem; }
+.settings .set-group .set-row.set-ctl { padding: .8rem 0 .7rem; }
+.settings .set-group .set-field.set-ctl { padding-bottom: .3rem; }
+.settings .set-group .set-field.set-ctl > .set-range-head { padding-top: .8rem; }
+.settings .set-item + .set-item,
+.settings .set-item + .set-row,
+.settings .set-scrolling > .set-row + .set-row,
+.settings .set-scrolling > .set-row + .set-sub,
+.settings .set-scrolling > .set-sub + .set-field { border-top: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); }
+/* The magnifier's dependent controls: a light left accent instead of a nested box. */
+.settings .set-sub { margin: 0; padding: .15rem 0 .15rem .9rem; border-left: 2px solid var(--app-line); }
+.settings .set-sub .set-needs-note { margin: .6rem 0 .1rem; }
+.settings .set-sub .set-row + .set-field { border-top: 1px solid color-mix(in srgb, var(--rule) 45%, transparent); }
+.settings .set-install { margin-top: .8rem; }
+.settings .set-end { padding-top: 1.3rem; }
