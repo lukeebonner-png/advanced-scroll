@@ -126,7 +126,11 @@ describe('the preview chooser', () => {
     expect(page.querySelectorAll('select')).toHaveLength(1);
     expect([...page.querySelectorAll('button')].map(b => b.textContent)).toEqual(['Preview', 'Share']);
     expect(page.querySelector('[role=tab]')).toBeNull();
-    expect(DEFAULT_PREVIEW).toBe('cfr-title-26');
+    expect(DEFAULT_PREVIEW).toBe('usc-title-26');
+    const sel = page.querySelector('select')!;
+    expect(sel.options[sel.selectedIndex].value).toBe('usc-title-26');
+    expect(sel.options[sel.selectedIndex].textContent).toBe('U.S. Code Title 26 (4,213 pages)');
+    expect(sel.options[0].value).toBe('cfr-title-26');
   });
   it('counts pages in words, singular for one', () => {
     expect(previewLabel({ short: 'One', pages: 1 })).toBe('One (1 page)');
@@ -143,7 +147,7 @@ describe('Preview opens the full-screen reader', () => {
     globalThis.fetch = () => new Promise<Response>(() => {});
     await act(async () => { root = createRoot(el); root.render(createElement(App)); });
     await act(async () => { el.querySelector('form')!.requestSubmit(); await new Promise(r => setTimeout(r, 20)); });
-    expect(location.hash).toBe('#/read/cfr-title-26');
+    expect(location.hash).toBe('#/read/usc-title-26');
     expect(el.querySelector('.landing')).toBeNull();
     expect(el.querySelector('footer')).toBeNull();
     expect(el.querySelector('.appbar')).not.toBeNull();

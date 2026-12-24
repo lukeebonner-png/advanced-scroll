@@ -180,7 +180,7 @@ describe('Home Document dropdown', () => {
     const h = await mountApp('#/');
     const sel = dropdown(h);
     expect(sel.querySelector('optgroup')).toBeNull();
-    expect(sel.options[sel.selectedIndex].textContent).toBe('Title 26 CFR (18,280 pages)');
+    expect(sel.options[sel.selectedIndex].textContent).toBe('U.S. Code Title 26 (4,213 pages)');
   });
 
   it('shows Your files first with page counts, keeps the default preview, and Preview opens the saved file', async () => {
@@ -192,7 +192,7 @@ describe('Home Document dropdown', () => {
     expect(group.getAttribute('label')).toBe('Your files');
     expect(sel.firstElementChild).toBe(group);
     expect([...group.querySelectorAll('option')].map(o => o.textContent)).toEqual([savedLabel({ title: 'Chapter One', pageCount: s.manifest.pageCount })]);
-    expect(sel.options[sel.selectedIndex].textContent).toBe('Title 26 CFR (18,280 pages)');
+    expect(sel.options[sel.selectedIndex].textContent).toBe('U.S. Code Title 26 (4,213 pages)');
     await act(async () => {
       sel.value = 'saved:' + r.id;
       sel.dispatchEvent(new Event('change', { bubbles: true }));
