@@ -1,13 +1,19 @@
 /** Plain text: the structure the file itself shows. Named divisions, numbered and capitalised lines
  *  and underlines are headings; a short title-like line is one only when it stands alone over real
- *  text. Running headers and page marks are dropped, hard wraps are joined, verse and lists keep
- *  their lines. Only long stretches without a heading are labelled by a quoted sentence. */
+ *  text. Running headers and page marks stay where they stand but take no part in any of that; hard
+ *  wraps are joined, verse and lists keep their lines. Only long stretches without a heading are labelled by a quoted sentence. */
 import { WORDS_PER_PAGE, type RawDocument, type RawSection } from '../engine/assemble';
 import type { Block, Level } from '../engine/schema';
 import { countWords, headingLevel } from '../engine/text';
 import { GUTENBERG_END, GUTENBERG_START, ITALIC, Rich, structured } from './structure';
 
-interface Chunk { lines: string[]; blankBefore: boolean }
+/** `before`/`after`: running heads and page marks around the chunk; `cut`: half of a sentence parted by one */
+interface Chunk { lines: string[]; blankBefore: boolean; before?: string[]; after?: string[]; cut?: boolean }
+
+/** put in front of a line that is a running head, foot or page mark */
+const APART = '\u0001';
+const apart = (l: string) => l.startsWith(APART);
+const printed = (x: string): Block => ({ k: 'p', x: x.slice(1).trim(), f: 1 });
 
 const RULE = /^\s*([=\-~^])\1{2,}\s*$/;
 const PAGE_MARK = /^\s*(\[+\s*page\s[^\]]*\]+|-+\s*\d{1,4}\s*-+)\s*$/i;
@@ -19,8 +25,9 @@ const SERIES = /^\p{Lu}[\p{L} ]{1,40}\.?\s(No\.|Number|#)\s*\d{1,4}\.?$/u;
 
 const indentOf = (l: string) => l.length - l.trimStart().length;
 
-/** Lines that open or close many pages (running titles, "[Page 3]") are furniture, not text. */
-function stripFurniture(text: string): string[] {
+/** Lines that open or close many pages (running titles, "[Page 3]") are furniture: marked, so that
+ *  they are printed but never read as headings or joined into a paragraph. */
+function markFurniture(text: string): string[] {
   const pages = text.split('\f').map(p => p.split('\n'));
   if (pages.length > 3) {
     const key = (l: string) => l.trim().replace(/\d+/g, '#').replace(/\s+/g, ' ');
@@ -34,27 +41,42 @@ function stripFurniture(text: string): string[] {
     let before = '';
     pages.forEach((p, n) => {
       const drop = new Set(edges(p).filter(([l]) => l.trim().length <= 90 && seen.get(key(l))! >= often).map(([, i]) => i));
-      const kept = p.filter((_, i) => !drop.has(i));
+      const text = p.flatMap((l, i) => (!drop.has(i) && l.trim() ? [i] : []));
       // close the gap the page break left, so a sentence cut by it is joined again
-      while (kept.length && !kept[0].trim()) kept.shift();
-      while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
-      const runsOn = /[a-z,;-]$/.test(before) && /^\s*[a-z(]/.test(kept[0] ?? '');
-      if (kept.length) before = kept[kept.length - 1].trim();
+      const kept = p.flatMap((l, i) => (drop.has(i) && l.trim() ? [APART + l] : i >= text[0] && i <= text[text.length - 1] ? [l] : []));
+      const runsOn = /[a-z,;-]$/.test(before) && /^\s*[a-z(]/.test(p[text[0]] ?? '');
+      if (text.length) before = p[text[text.length - 1]].trim();
       pages[n] = n && !runsOn ? ['', ...kept] : kept;
     });
   }
-  return pages.flat().filter(l => !PAGE_MARK.test(l));
+  return pages.flat().map(l => (PAGE_MARK.test(l) && !apart(l) ? APART + l : l));
 }
 
 function chunksOf(lines: string[]): Chunk[] {
   const out: Chunk[] = [];
-  let cur: string[] = [], blank = true;
+  let cur: string[] = [], blank = true, held: string[] = [], last = '', cut = false;
+  const end = () => {
+    if (!cur.length) return;
+    out.push({ lines: cur, blankBefore: blank, ...(held.length ? { before: held } : {}), ...(cut ? { cut } : {}) });
+    cur = []; held = []; cut = false; blank = false;
+  };
   for (const l of lines) {
-    if (l.trim()) { cur.push(l.replace(/\s+$/, '')); continue; }
-    if (cur.length) { out.push({ lines: cur, blankBefore: blank }); cur = []; }
+    if (apart(l)) { end(); held.push(l); continue; }
+    if (l.trim()) {
+      if (!cur.length && held.length && /[a-z,;-]$/.test(last) && /^\s*[a-z(]/.test(l)) {
+        cut = true;
+        const half = out[out.length - 1];
+        if (half?.lines.length === 1) half.cut = true;
+      }
+      cur.push(l.replace(/\s+$/, ''));
+      last = l.trim();
+      continue;
+    }
+    end();
     blank = true;
   }
-  if (cur.length) out.push({ lines: cur, blankBefore: blank });
+  end();
+  if (held.length && out.length) out[out.length - 1].after = held;
   return out;
 }
 
@@ -150,6 +172,7 @@ interface Candidate { text: string; level: Level; strong: boolean; rest: string[
 
 /** Whether a stretch is, or begins with, a heading. */
 function candidate(c: Chunk, shape: Shape): Candidate | null {
+  if (c.cut) return null;
   const [first, second] = c.lines;
   const t = first.trim();
   // "FEDERALIST No. 10", "No. 10 — On Factions": a numbered piece in a series
@@ -206,16 +229,19 @@ const VERSE = /^([\p{Lu}\d]{2,5}) (\d{1,3}):(\d{1,3}) (.+)$/u;
 /** Scripture and other texts kept one numbered verse per line ("GEN 1:1 In the…"): a heading for
  *  each chapter. Only when nearly every line is in that form. */
 function verses(lines: string[], title: string): RawDocument | null {
-  const full = lines.filter(l => l.trim());
+  const full = lines.filter(l => l.trim() && !apart(l));
   if (full.length < 10) return null;
   const parts = full.map(l => VERSE.exec(l.trim()));
   if (parts.filter(Boolean).length < full.length * 0.95) return null;
   const sections: RawSection[] = [];
   let at = '';
-  full.forEach((line, i) => {
-    const m = parts[i];
+  let i = 0, held: Block[] = [];
+  lines.filter(l => l.trim()).forEach(line => {
+    if (apart(line)) { if (sections.length) sections[sections.length - 1].blocks.push(printed(line)); else held.push(printed(line)); return; }
+    const m = parts[i++];
     const chapter = m ? m[1] + ' ' + m[2] : at;
     if (chapter !== at || !sections.length) { at = chapter; sections.push({ ...(at ? { heading: at, level: 2 as Level } : {}), blocks: [] }); }
+    sections[sections.length - 1].blocks.push(...held.splice(0));
     sections[sections.length - 1].blocks.push(m ? { k: 'v', n: m[3], x: m[4] } : { k: 'p', x: line.trim() });
   });
   return { title, source: 'Plain text file', sections, ...structured(sections) };
@@ -237,12 +263,12 @@ function subsections(sections: RawSection[]): void {
     return found === 'ii' || found === 'iv' || found === 'vi' || found === 'xi' ? null : found;
   };
   const seen = new Set<string>();
-  for (const s of sections) for (const b of s.blocks) { const l = letter(b); if (l) seen.add(l); }
+  for (const s of sections) for (const b of s.blocks) { if (b.f) continue; const l = letter(b); if (l) seen.add(l); }
   if (!seen.has('a') || !seen.has('b')) return;
   let last = '';
   for (const s of sections) {
     s.blocks = s.blocks.flatMap((b): Block[] => {
-      const l = letter(b);
+      const l = b.f ? null : letter(b);
       // "(i)", "(v)" and "(x)" are clause numbers unless the letter before them was just used
       if (!l || (l in NUMERALS && last !== NUMERALS[l])) return [b];
       last = l;
@@ -268,7 +294,7 @@ function titlePage(found: (Candidate | null)[]): void {
 }
 
 export function parseText(input: string, title: string, wordsPerPage = WORDS_PER_PAGE): RawDocument {
-  const lines = stripFurniture(input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\t/g, '    '));
+  const lines = markFurniture(input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\t/g, '    '));
 
   const byVerse = verses(lines, title);
   if (byVerse) return byVerse;
@@ -323,17 +349,29 @@ export function parseText(input: string, title: string, wordsPerPage = WORDS_PER
   const add = (b: Block) => {
     if (words >= wordsPerPage) { push(); cur = { level, blocks: [] }; words = 0; }
     cur.blocks.push(b);
-    words += countWords(b.x);
+    words += b.f ? 0 : countWords(b.x);
   };
-  const open = (heading: string, l: Level) => { push(); level = l; cur = { heading, level: l, blocks: [] }; words = 0; };
+  // added directly, so that a page mark never opens a new stretch
+  const keep = (marks?: string[]) => { for (const m of marks ?? []) cur.blocks.push(printed(m)); };
+  const open = (heading: string, l: Level) => {
+    // a running head before the first words belongs to the first section, not to one of its own
+    const lead = !sections.length && !cur.heading && cur.blocks.every(b => b.f) ? cur.blocks : [];
+    if (!lead.length) push();
+    level = l; cur = { heading, level: l, blocks: lead }; words = 0;
+  };
   chunks.forEach((c, i) => {
-    if (!c.lines.length) return;
+    // a chunk whose lines joined the heading above it still has its page marks
+    keep(c.before);
+    if (!c.lines.length) { keep(c.after); return; }
     const f = kept[i];
     // among many named divisions, a short title is a heading under them
     // brackets left by an illustration note, and italic underscores, are not part of a title
     if (f) open(f.text.replace(/^_+|_+$/g, '').replace(/\s*\]+$/, (m) => (f.text.includes('[') ? m : '')), !f.strong && strong >= 5 && f.level < 2 ? 2 : f.level);
     const rest = f ? f.rest : c.lines;
     if (rest.length && !(rest.length === 1 && /^\s*([*~_\-=#]\s*){3,}$/.test(rest[0]))) for (const b of blocksOf(rest, shape)) add(b);
+    // a line of stars or dashes on its own is a break in the text, and is printed as it stands
+    else for (const l of rest) add({ k: 'p', x: l.trim() });
+    keep(c.after);
   });
   push();
   subsections(sections);

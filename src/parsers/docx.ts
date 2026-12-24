@@ -110,7 +110,8 @@ export async function parseDocx(data: ArrayBuffer, fallbackTitle: string): Promi
     const pPr = child(p, 'pPr');
     const style = resolve(attr(child(pPr, 'pStyle')) ?? normal);
     const props = { ...style, ...paraProps(pPr) };
-    if (/^toc\b/i.test(style.name ?? '')) return; // a generated contents table repeats the headings
+    // a contents table repeats the headings: its lines are printed, but are not places of their own
+    const contents = /^toc\b/i.test(style.name ?? '');
     const rich = new Rich();
     const pending: string[] = [];
     let chars = 0, boldChars = 0, sizeSum = 0;
@@ -154,7 +155,9 @@ export async function parseDocx(data: ArrayBuffer, fallbackTitle: string): Promi
     inside(p);
 
     const { x, s } = rich.take();
-    if (x) {
+    if (x && contents) {
+      items.push({ k: 'p', x, ...(s ? { s } : {}), f: 1 });
+    } else if (x) {
       const name = (style.name ?? '').toLowerCase();
       const heading = /^heading\s*([1-9])/.exec(name)?.[1];
       // outline level 9 means body text

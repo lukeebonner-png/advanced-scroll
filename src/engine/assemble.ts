@@ -39,6 +39,9 @@ export interface RawDocument {
   fontFamily?: string;
 }
 
+/** running heads and page numbers take no share of the pages */
+const bodyWords = (b: Block) => (b.f ? 0 : countWords(b.x));
+
 function splitLong(raw: RawSection[], maxWords: number): RawSection[] {
   const out: RawSection[] = [];
   for (const s of raw) {
@@ -48,7 +51,7 @@ function splitLong(raw: RawSection[], maxWords: number): RawSection[] {
       part = []; words = 0; first = false;
     };
     for (const b of s.blocks) {
-      part.push(b); words += countWords(b.x);
+      part.push(b); words += bodyWords(b);
       if (words >= maxWords && s.pos === undefined) flush();
     }
     if (part.length || first) flush();
@@ -59,7 +62,7 @@ function splitLong(raw: RawSection[], maxWords: number): RawSection[] {
 export function assemble(doc: RawDocument, id = 'upload', wordsPerPage = WORDS_PER_PAGE): DocumentSource {
   const raw = splitLong(doc.sections.filter(s => s.blocks.length || s.heading), wordsPerPage * SPLIT_PAGES);
   if (!raw.length) throw new Error('No readable text was found in this file.');
-  const words = raw.map(s => s.blocks.reduce((t, b) => t + countWords(b.x), 0) + countWords(s.heading ?? ''));
+  const words = raw.map(s => s.blocks.reduce((t, b) => t + bodyWords(b), 0) + countWords(s.heading ?? ''));
   const wordCount = words.reduce((a, b) => a + b, 0);
   const fixed = raw.every(s => s.pos !== undefined);
   const pageCount = doc.pageCount ?? Math.max(1, Math.ceil(wordCount / wordsPerPage));
@@ -100,7 +103,7 @@ export function assemble(doc: RawDocument, id = 'upload', wordsPerPage = WORDS_P
     const byPage = new Map<number, { pos: number; text: string[] }>();
     for (const b of s.blocks) {
       const pos = start + (seen / total) * Math.max(0, end - start);
-      seen += countWords(b.x);
+      seen += bodyWords(b);
       if (b.k === 'h' && !b.q) {
         const name = b.x.replace(/\s+/g, ' ');
         entry(sid, name.length > 110 ? truncate(name, 110) : b.c ? titleCase(name) : name, pos, b.l ?? 3);
@@ -108,7 +111,7 @@ export function assemble(doc: RawDocument, id = 'upload', wordsPerPage = WORDS_P
       const page = Math.floor(pos);
       let at = byPage.get(page);
       if (!at) byPage.set(page, (at = { pos, text: [] }));
-      if (b.k !== 'h') at.text.push(b.x);
+      if (b.k !== 'h' && !b.f) at.text.push(b.x);
     }
     // page-level resolution: a page with no heading gets an excerpt
     for (const [page, at] of byPage) {
@@ -122,7 +125,7 @@ export function assemble(doc: RawDocument, id = 'upload', wordsPerPage = WORDS_P
 
     scrollMap.push({
       id: sid, heading,
-      label: heading || excerptLabel(s.blocks.map(b => b.x)) || `Page ${Math.floor(start) + 1}`,
+      label: heading || excerptLabel(s.blocks.filter(b => !b.f).map(b => b.x)) || `Page ${Math.floor(start) + 1}`,
       pageIndex: Math.floor(start), pageLabel: pageLabelAt(manifestPages, Math.floor(start)),
       scrollRatio: +(start / pageCount).toFixed(7),
       renderCost: s.blocks.length + 1,

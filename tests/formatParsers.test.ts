@@ -53,10 +53,17 @@ describe('plain text', () => {
     expect(a.x.slice(...(a.s![0].slice(0, 2) as [number, number]))).toBe('he');
     expect(b.x).toBe('The tide goes out,\nThe gulls come in,\nThe day is done.');
   });
-  it('drops running headers and page numbers across form feeds', async () => {
+  it('keeps running headers and page marks in place, out of the outline', async () => {
     const page = (n: number) => `Harbour Code        June\n\n${prose()}\n\nSmith   [Page ${n}]\n`;
     const d = await open('a.txt', [1, 2, 3, 4, 5].map(page).join('\f'));
-    expect((await blocks(d)).map(b => b.x).join(' ')).not.toMatch(/Harbour Code|\[Page/);
+    const all = await blocks(d);
+    expect(all.map(b => (b.f ? b.x : '-'))).toEqual([1, 2, 3, 4, 5].flatMap(n => ['Harbour Code        June', '-', `Smith   [Page ${n}]`]));
+    expect(d.subsectionIndex.map(e => e.label).join(' ')).not.toMatch(/Harbour Code|Smith/);
+    expect((await headings(d)).map(h => h[1]).join(' ')).not.toMatch(/Harbour Code|Smith/);
+  });
+  it('parts a sentence cut by a page where the page cut it', async () => {
+    const all = await blocks(await open('a.txt', 'The keeper of the harbour shall\n\n- 4 -\n\nrecord every vessel that arrives.'));
+    expect(all.map(b => [b.x, b.f ?? 0])).toEqual([['The keeper of the harbour shall', 0], ['- 4 -', 1], ['record every vessel that arrives.', 0]]);
   });
   it('reads one-verse-per-line text by chapter', async () => {
     const lines = [1, 2].flatMap(c => [1, 2, 3, 4, 5, 6].map(v => `ABC ${c}:${v} Invented verse ${v}.`)).join('\n');
@@ -93,7 +100,10 @@ describe('html', () => {
       <h2>Boats<br><span class="caption">a picture</span></h2><p>${prose()}</p></main><footer>Foot</footer><script>alert(1)</script>`;
     const d = await open('p.html', html);
     const text = (await blocks(d)).map(b => b.x).join(' ');
-    expect(text).not.toMatch(/Menu|Brand|Foot|alert|secret|\{9\}/);
+    expect(text).not.toMatch(/Menu|Brand|Foot|alert|secret/);
+    // the printed page number stays; so does the heading's caption, apart from the heading's name
+    expect(text).toContain('Port {9}');
+    expect((await blocks(d)).filter(b => b.f).map(b => b.x)).toEqual(['a picture']);
     expect((await headings(d)).map(h => h[1])).toEqual(['Harbour', 'Boats']);
     expect((await blocks(d))[0].s).toEqual([[3, 6, 1], [7, 11, 4]]);
   });

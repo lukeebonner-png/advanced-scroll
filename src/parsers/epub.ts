@@ -83,6 +83,7 @@ export async function parseEpub(data: ArrayBuffer, fallbackTitle: string): Promi
   }
 
   const found: Item[] = [];
+  const heads = new Set<string>();
   for (const ref of all(opf, 'itemref')) {
     const item = items.get(ref.getAttribute('idref') ?? '');
     if (!item || item === nav) continue;
@@ -93,7 +94,7 @@ export async function parseEpub(data: ArrayBuffer, fallbackTitle: string): Promi
     const html = text.replace(/<(a|span|div|p)\b([^<>]*?)\/>/g, '<$1$2></$1>');
     const page = new DOMParser().parseFromString(html, 'text/html');
     const own = fontRules(Array.from(page.querySelectorAll('style'), s => s.textContent ?? '').join('\n'), new Map(rules));
-    for (const it of htmlItems(page.body, classes, toc.get(path), { rules: own, tally: families })) found.push(it);
+    for (const it of htmlItems(page.body, classes, toc.get(path), { rules: own, tally: families }, { heads })) found.push(it);
   }
   const sections = toSections(promoteHandMade(relativeSizes(stripGutenberg(found))));
   const fontFamily = dominantFont(families);

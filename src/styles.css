@@ -196,12 +196,14 @@ th { white-space: nowrap; font-weight: 600; }
 .title-page { text-align: center; padding: 1rem 0; border-bottom: 1px solid var(--rule); }
 .title-page .small { font-size: .8em; color: var(--ink-2); }
 .the-end { text-align: center; color: var(--ink-2); }
-.pg { display: flex; justify-content: center; margin: .8em 0; border-top: 1px solid var(--rule); font-size: .76em; color: var(--ink-2); }
+/* page markers: printed page numbers, in book order (as in Common Prayer) */
+.pg { position: relative; height: 0; margin: 1.1rem 0 .9rem; border-top: 1px solid var(--rule); }
+.pg-n { position: absolute; right: 0; top: -0.62em; white-space: nowrap; background: var(--paper); padding-left: 8px; font-size: calc(var(--book-size) * .72 * 16 / 19); letter-spacing: .08em; color: var(--ink-2); font-variant-numeric: oldstyle-nums; }
 /* The app mounts inside #root, which must pass the locked screen height on to the scrolling frame. */
 html.book-bar-hidden #root { height: 100%; }
-/* The header names the page, so the in-flow marks stay only as anchors (as in Common Prayer's Whole Book). */
-html.book-bar-hidden .book-scroll .pg { margin: 0; border: 0; height: 0; }
-html.book-bar-hidden .book-scroll .pg-n { display: none; }
+/* The long contents list uses page rules only as anchors: each line already names its page. */
+.toc-line .pg { margin: 0; border: 0; }
+.toc-line .pg-n { display: none; }
 .loading, .error { text-align: center; padding: 2rem 0; font-size: 15px; color: var(--ink-2); }
 
 /* ---------- contents ---------- */

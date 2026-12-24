@@ -61,11 +61,17 @@ export const UnitView = memo(function UnitView({ unit, sections, starts, pageCou
       {sections.map((s, k) => {
         const Tag = s.level <= 1 ? 'h2' : 'h3';
         const out: ReactNode[] = [];
-        if (s.heading && !s.quiet) out.push(<Tag key="h">{s.heading}</Tag>);
-        s.blocks.forEach((b, i) => {
-          if (breaks[k][i]) out.push(rule(breaks[k][i], label));
+        // a page that begins with this section begins above its heading, as does the source's own running head
+        let lead = 0;
+        while (s.blocks[lead]?.f) lead++;
+        const put = (b: Block, i: number) => {
+          if (i && breaks[k][i]) out.push(rule(breaks[k][i], label));
           out.push(block(b, `b${i}`));
-        });
+        };
+        if (breaks[k][0]) out.push(rule(breaks[k][0], label));
+        s.blocks.slice(0, lead).forEach(put);
+        if (s.heading && !s.quiet) out.push(<Tag key="h">{s.heading}</Tag>);
+        s.blocks.slice(lead).forEach((b, i) => put(b, lead + i));
         return <div key={s.id + k}>{out}</div>;
       })}
     </section>

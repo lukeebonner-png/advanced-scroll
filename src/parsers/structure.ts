@@ -18,6 +18,10 @@ export interface Item {
   h?: number;
   /** a heading that is shown but left out of the outline (editorial notes, bylines) */
   q?: 1;
+  /** the source's own running head, foot or page number (see Block.f) */
+  f?: 1;
+  /** read from inside a page header or footer element */
+  r?: 1;
   /** how a short paragraph is set, for documents that style headings by hand; size is relative to the body text */
   look?: { size: number; bold: boolean };
 }
@@ -25,6 +29,10 @@ export interface Item {
 /** Collects styled pieces of one block; collapses white space but keeps deliberate line breaks. */
 export class Rich {
   private parts: [string, number][] = [];
+  /** nothing but collapsible white space so far */
+  get blank(): boolean {
+    return this.parts.every(([t]) => /^[ \t\r\n\f]*$/.test(t));
+  }
   push(text: string, style = 0): void {
     if (text) this.parts.push([text, style]);
   }
@@ -70,7 +78,7 @@ const DIVISION = /^(book|part|title|volume|division|subtitle|chapter|article|app
 
 /** A short paragraph that could be a heading someone made by hand. */
 function handMade(it: Item): number {
-  if (it.h || it.k !== 'p' || !it.x || it.x.includes('\n')) return 0;
+  if (it.h || it.f || it.k !== 'p' || !it.x || it.x.includes('\n')) return 0;
   const words = it.x.split(/\s+/).length;
   if (it.x.length > 90 || words > 14 || /[,;:]$/.test(it.x) || !/[\p{L}\p{N}]/u.test(it.x)) return 0;
   const size = it.look?.size ?? 1;
@@ -89,13 +97,12 @@ export function promoteHandMade(items: Item[]): Item[] {
   const score = items.map(handMade);
   // if most of the document is "headings", the styling is not telling them apart
   const found = score.filter(Boolean).length;
-  if (!found || found > items.length * 0.4) return items;
+  if (!found || found > items.filter(it => !it.f).length * 0.4) return items;
   const ranks = [...new Set(score.filter(Boolean).map(v => Math.round(v * 20) / 20))].sort((a, b) => b - a);
   const base = items.some(it => it.h) ? 2 : 1;
   return items.map((it, i) => {
     if (!score[i]) return it;
-    const next = items[i + 1];
-    if (!next) return it;
+    if (!items.slice(i + 1).some(n => !n.f)) return it;
     const depth = base + Math.min(2, ranks.indexOf(Math.round(score[i] * 20) / 20));
     return { ...it, h: depth, s: undefined };
   });
@@ -120,7 +127,7 @@ export function quietHeadings(items: readonly Item[]): Item[] {
   const dense = deep >= DENSE_DEEP && subs >= DENSE_SUB;
   let seen = 0, since = Infinity, before: { text: string; h: number } | undefined, letter = '';
   return items.map((it, n) => {
-    if (!it.h) { since += it.x.split(/\s+/).length; return it; }
+    if (!it.h) { if (!it.f) since += it.x.split(/\s+/).length; return it; }
     if (it.q) return it;
     const x = it.x.replace(/\s+/g, ' ').trim(), name = bare(x);
     const front = seen++ < 6;
@@ -170,13 +177,15 @@ export function toSections(input: readonly Item[]): RawSection[] {
       if (!text) continue;
       if (it.q) { cur.blocks.push({ k: 'h', x: text, q: 1 }); continue; }
       if (depth <= 3) {
-        push();
-        cur = { heading: text, level: Math.max(1, depth) as Level, blocks: [] };
+        // a running head before the first words belongs to the first section, not to one of its own
+        const lead = !sections.length && !cur.heading && cur.blocks.every(b => b.f) ? cur.blocks : [];
+        if (!lead.length) push();
+        cur = { heading: text, level: Math.max(1, depth) as Level, blocks: lead };
       } else cur.blocks.push({ k: 'h', x: text });
       continue;
     }
     if (!it.x && it.k !== 'pre') continue;
-    cur.blocks.push({ k: it.k, x: it.x, ...(it.s ? { s: it.s } : {}), ...(it.i ? { i: it.i } : {}) });
+    cur.blocks.push({ k: it.k, x: it.x, ...(it.s ? { s: it.s } : {}), ...(it.i ? { i: it.i } : {}), ...(it.f ? { f: 1 as const } : {}) });
   }
   push();
   return sections;

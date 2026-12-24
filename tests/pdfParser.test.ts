@@ -59,6 +59,17 @@ describe('pdf layout', () => {
     expect(pages[0].lines.some(l => l.segs[0].text === '1')).toBe(false);
   });
 
+  it('prints running heads and folios where they stood, out of the outline', () => {
+    const src = assemble(layoutPdf(chapters, info));
+    const doc = layoutPdf(chapters, info);
+    for (const [i, s] of doc.sections.entries()) {
+      expect(s.blocks[0]).toMatchObject({ x: 'Field Manual', f: 1 });
+      expect(s.blocks[s.blocks.length - 1]).toMatchObject({ x: String(i + 1), f: 1 });
+    }
+    expect(src.subsectionIndex.map(e => e.label)).not.toContain('Field Manual');
+    expect(src.scrollMap.map(e => e.label)).not.toContain('Field Manual');
+  });
+
   it('keeps a note repeated on a few pages above the folio', () => {
     const noted = Array.from({ length: 30 }, (_, i) => page(i + 1, [...prose(500), ...(i < 3 ? [item('See the appendix.', 40, 55, 8)] : [])]));
     expect(stripRunning(noted, null, 10).pages[1].lines.some(l => l.segs[0].text === 'See the appendix.')).toBe(true);
@@ -73,7 +84,7 @@ describe('pdf layout', () => {
     expect(labels).toContain('Keeping The Pump Dry');
     expect(labels.some(l => l.startsWith('NOBODY') || l.startsWith('the quick'))).toBe(false);
     expect(doc.sections[0].heading).toBe('Chapter 1');
-    expect(doc.sections[0].blocks.filter(b => b.k === 'p').map(b => b.x)).toEqual([Array(6).fill(body).join(' ')]);
+    expect(doc.sections[0].blocks.filter(b => b.k === 'p' && !b.f).map(b => b.x)).toEqual([Array(6).fill(body).join(' ')]);
     expect(doc.title).toBe('field manual final');
   });
 

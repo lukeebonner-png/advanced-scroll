@@ -34,6 +34,9 @@ export interface Block {
   /** follows the block above with no space; first line indented */
   t?: 1;
   fi?: 1;
+  /** the source's own running head, foot or printed page number: shown in place, but never a heading,
+   *  an excerpt or a counted word */
+  f?: 1;
   /** styled stretches of x, bits: 1 italic, 2 bold, 4 small capitals */
   s?: [number, number, number][];
   /** for a heading: its level in the magnifier, or q to leave it out */

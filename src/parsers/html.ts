@@ -75,15 +75,19 @@ function lookOf(el: Element, classes: ClassLooks): Look {
 const squeeze = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
+const pageFurniture = (el: Element, tag: string) => (tag === 'header' || tag === 'footer') && !el.closest('article, main');
+
 /** Page furniture and things a reader never sees. */
-function chrome(el: Element, tag: string, look: Look, total: number): boolean {
+function chrome(el: Element, tag: string, look: Look, total: number, book = false): boolean {
   if (SKIP.has(tag) || look.hidden || el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return true;
-  if (CHROME_ROLE.test(el.getAttribute('role') ?? '') || el.getAttribute('epub:type') === 'pagebreak') return true;
+  // a visible page number is part of the document (an empty anchor shows nothing)
+  if (pageMark(el)) return !squeeze(el.textContent);
+  if (CHROME_ROLE.test(el.getAttribute('role') ?? '')) return true;
   const name = `${el.getAttribute('class') ?? ''} ${el.id}`;
-  if (PAGE_MARK.test(name)) return true;
   if (tag === 'body' || tag === 'main' || tag === 'article' || /^h\d$/.test(tag)) return false;
   // a header or footer of the page itself, not of an article; never one holding the title or most of the text
-  const page = (tag === 'header' || tag === 'footer') && !el.closest('article, main');
+  // (in a book file these are the book's own words, so they stay)
+  const page = !book && pageFurniture(el, tag);
   const aside = tag === 'aside' || CHROME_NAME.test(name);
   if (!page && !aside) return false;
   return !el.querySelector('h1') && (el.textContent ?? '').length < total * (page ? 0.4 : 0.15);
@@ -101,15 +105,23 @@ function mainPart(body: Element): Element {
 
 export interface Mark { label: string; depth: number }
 
+/** A printed page number the source carries as text of its own. */
+const pageMark = (el: Element) =>
+  PAGE_MARK.test(`${el.getAttribute('class') ?? ''} ${el.id}`) || el.getAttribute('epub:type') === 'pagebreak' || el.getAttribute('role') === 'doc-pagebreak';
+
 /** The blocks and headings under `root`. `marks` names element ids that a contents list points at
- *  (the empty string stands for the top), for chapters that carry no heading of their own. */
-export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks: Map<string, Mark> = new Map(), fonts?: { rules: FontRules; tally: FontTally }): Item[] {
+ *  (the empty string stands for the top), for chapters that carry no heading of their own.
+ *  `book` (EPUB) keeps page headers and footers; `heads` remembers their headings across files. */
+export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks: Map<string, Mark> = new Map(), fonts?: { rules: FontRules; tally: FontTally }, book?: { heads: Set<string> }): Item[] {
   const items: Item[] = [];
   const total = (root.textContent ?? '').length;
   const rich = new Rich();
   let chars = 0, boldChars = 0, sizeSum = 0;
   let marker = '', kind: Item['k'] = 'p', indent = 0, lists = 0, breaks = 0;
   let pending: Mark | undefined = marks.get('');
+  // inside a kept page header or footer
+  let furniture: 'header' | 'footer' | undefined;
+  const printed = (x: string): Item => ({ k: 'p', x, f: 1 });
 
   const emit = (it: Item) => {
     if (pending) {
@@ -118,7 +130,7 @@ export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks:
       else items.push({ k: 'p', x: pending.label, h: pending.depth });
       pending = undefined;
     }
-    items.push(it);
+    items.push(furniture && !it.h ? { ...it, f: 1 } : it);
   };
   const flush = () => {
     const { x, s } = rich.take();
@@ -130,8 +142,9 @@ export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks:
     chars = boldChars = sizeSum = breaks = 0;
   };
 
-  /** A heading's words: without page numbers or captions, and the picture's words if it is only one. */
-  const headingText = (el: Element): string => {
+  /** A heading's words: without page numbers or captions, and the picture's words if it is only one.
+   *  The words left out of the name are gathered in `apart`, to be printed beside it. */
+  const headingText = (el: Element, apart: string[]): string => {
     let out = '', alt = '';
     const walk = (node: Node) => {
       if (node.nodeType === 3) { out += node.textContent ?? ''; return; }
@@ -139,7 +152,8 @@ export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks:
       const e = node as Element, tag = e.localName;
       const name = e.getAttribute('class') ?? '';
       if (tag === 'img') { alt ||= e.getAttribute('alt') ?? ''; return; }
-      if (SKIP.has(tag) || PAGE_MARK.test(name) || /caption/i.test(name) || tag === 'figcaption') return;
+      if (SKIP.has(tag)) return;
+      if (pageMark(e) || /caption/i.test(name) || tag === 'figcaption') { const t = squeeze(e.textContent); if (t) apart.push(t); return; }
       if (tag === 'br') out += ' ';
       e.childNodes.forEach(walk);
     };
@@ -159,18 +173,38 @@ export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks:
     if (node.nodeType !== 1) return;
     const el = node as Element, tag = el.localName.toLowerCase();
     const look = lookOf(el, classes);
-    if (chrome(el, tag, look, total) || BOILERPLATE.test(el.getAttribute('class') ?? '')) return;
+    if (chrome(el, tag, look, total, !!book) || BOILERPLATE.test(el.getAttribute('class') ?? '')) return;
+    if (pageMark(el)) {
+      const text = squeeze(el.textContent);
+      // at the start of a block it stands on its own line, so it cannot become part of a heading's name
+      if (rich.blank) { flush(); items.push(printed(text)); } else rich.push(el.textContent ?? '', style);
+      return;
+    }
+    if (book && !furniture && pageFurniture(el, tag) && !el.querySelector('h1') && (el.textContent ?? '').length < total * 0.4) {
+      flush();
+      furniture = tag as 'header' | 'footer';
+      walk(el, style, size, bold);
+      flush();
+      furniture = undefined;
+      return;
+    }
     const mark = el.id ? marks.get(el.id) : undefined;
     if (mark) { flush(); pending = mark; }
 
     const h = /^h([1-6])$/.exec(tag);
     if (h) {
       flush();
-      const x = headingText(el);
+      const apart: string[] = [];
+      const x = headingText(el, apart);
       // an anchor inside the heading is this heading
       for (const inner of Array.from(el.querySelectorAll('[id]'))) if (marks.has(inner.id)) pending = undefined;
       const apparatus = APPARATUS.test(el.getAttribute('class') ?? '') || !!el.closest('aside, [role="doc-footnote"], [role="doc-endnotes"]');
-      if (x) { pending = undefined; items.push({ k: 'p', x, h: Number(h[1]), ...(apparatus ? { q: 1 as const } : {}) }); }
+      // a heading in a running foot, or a running head said again, is not another place
+      const running = furniture === 'footer' || (furniture === 'header' && book!.heads.has(x));
+      if (furniture === 'header') book!.heads.add(x);
+      if (x && running) items.push(printed(x));
+      else if (x) { pending = undefined; items.push({ k: 'p', x, h: Number(h[1]), ...(apparatus ? { q: 1 as const } : {}) }); }
+      for (const t of apart) items.push(printed(t));
       return;
     }
     if (tag === 'br') {
@@ -231,7 +265,7 @@ export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks:
     if (node.nodeType === 3) { rich.push(node.textContent ?? '', style); return; }
     if (node.nodeType !== 1) return;
     const el = node as Element, tag = el.localName.toLowerCase(), look = lookOf(el, classes);
-    if (chrome(el, tag, look, total)) return;
+    if (chrome(el, tag, look, total, !!book)) return;
     if (el.id && marks.has(el.id)) pending = marks.get(el.id);
     if (BLOCK.has(tag) || tag === 'br') rich.push(' ');
     el.childNodes.forEach(c => inner(c, style | (look.bold ? BOLD : 0) | (look.italic ? ITALIC : 0) | (look.sc ? SMALL_CAPS : 0)));

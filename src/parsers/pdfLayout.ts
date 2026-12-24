@@ -39,10 +39,11 @@ const edgeTokens = (text: string) => {
   return [t[0], t[t.length - 1]].filter(w => /^(\d{1,4}|[ivxlc]+)$/i.test(w));
 };
 
-/** The lines of each page with running heads, feet and page numbers taken out. A line goes only from
+/** The lines of each page with running heads, feet and page numbers set aside (`running`, by page), so
+ *  that they shape no paragraph or heading; layoutPdf prints them back where they stood. A line goes only from
  *  the head or foot of a page, standing apart from the text, when the file marks it as furniture, or it
  *  carries the page's own number, or the same words stand there on other pages. */
-export function stripRunning(pages: readonly PdfPage[], labels: readonly string[] | null, body: number): { pages: PdfPage[]; offset: number | null } {
+export function stripRunning(pages: readonly PdfPage[], labels: readonly string[] | null, body: number): { pages: PdfPage[]; running: Line[][]; offset: number | null } {
   // one printed row may arrive as several pieces (its number drawn apart from its words)
   interface Row { y: number; size: number; tracked: boolean; artifact: boolean; lines: Line[]; text: string }
   interface Edge { page: number; row: Row; key: string; exact: string; apart: boolean; outermost: boolean }
@@ -85,7 +86,11 @@ export function stripRunning(pages: readonly PdfPage[], labels: readonly string[
     const repeats = small && e.key.length > 2 && (e.outermost ? (count.get(e.key) ?? 0) >= 3 : (count.get(e.exact) ?? 0) >= Math.max(4, pages.length * 0.2));
     if ((artifact && e.outermost) || (e.apart && text.length < 140 && (folio || repeats))) for (const l of lines) gone.add(l);
   }
-  return { pages: pages.map(p => ({ ...p, lines: p.lines.filter(l => !gone.has(l)) })), offset };
+  return {
+    pages: pages.map(p => ({ ...p, lines: p.lines.filter(l => !gone.has(l)) })),
+    running: pages.map(p => p.lines.filter(l => gone.has(l)).sort((a, b) => b.y - a.y || a.x0 - b.x0)),
+    offset,
+  };
 }
 
 /* ---- lines into blocks ------------------------------------------------------ */
@@ -430,7 +435,7 @@ function markSmallCaps(pages: readonly PdfPage[], small: ReadonlySet<string>) {
 export function layoutPdf(input: readonly PdfPage[], info: PdfInfo): RawDocument {
   markSmallCaps(input, info.smallCaps ?? new Set());
   const body = bodySize(input);
-  const { pages, offset } = stripRunning(input, info.labels, body);
+  const { pages, running, offset } = stripRunning(input, info.labels, body);
   const m = metrics(pages, body);
   const drafts = pages.map((p, i) => pageDrafts(p, i, m));
   const ranks = drafts.map(ds => ds.map(d => headingRank(d, body)));
@@ -487,10 +492,16 @@ export function layoutPdf(input: readonly PdfPage[], info: PdfInfo): RawDocument
       if (!quiet) listed++;
       return toBlock(d, body, { level: rank, quiet });
     });
+    // the page's own head and foot, set as the source set them
+    const column = columns(pages[i], i, m);
+    const own = (l: Line): Block => ({ ...toBlock(draft(l, column(l), body, pages[i].width), body, null), f: 1 });
+    const head = running[i].filter(l => l.y > pages[i].height / 2).map(own);
+    const foot = running[i].filter(l => l.y <= pages[i].height / 2).map(own);
+    const printed = [...head, ...blocks, ...foot];
     return {
       pos: i, heading, level, quiet: true, group,
       marks: here?.slice(1).map(k => ({ label: k.label, level: k.level })),
-      blocks: blocks.length ? blocks : [{ k: 'p', x: '' }],
+      blocks: printed.length ? printed : [{ k: 'p', x: '' }],
     };
   });
 
