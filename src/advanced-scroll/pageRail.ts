@@ -154,6 +154,57 @@ export function placeTitles(centres: number[], heights: number[], span: number, 
   return y;
 }
 
+/** The opt-in highlight (PageDisplay's `fitBand`): a band held to the part's own strip that no
+ *  neighbouring title shares. `strip` is the part's true stretch of the track. A strip at least as
+ *  tall as the title is the band; a shorter one is broadened to the title, centred on it. Where that
+ *  would leave no room below for the titles that follow, the title's bottom is pinned to the strip's
+ *  bottom; where no room above for those before, its top to the strip's top. Room for the other
+ *  titles comes first, so nothing leaves the track: the band gives way by only what they need.
+ *  Other titles keep their resting places unless the band or each other are in the way. */
+export function placeFitted(centres: number[], heights: number[], span: number, focus: number, strip: { top: number; bottom: number }, gap = 8): { tops: number[]; band: [number, number] } {
+  const n = centres.length, h = heights[focus];
+  const total = heights.reduce((a, b) => a + b, 0);
+  // Too many titles for the usual gap: close them up before anything has to leave the track.
+  const g = n > 1 ? Math.max(0, Math.min(gap, (span - total) / (n - 1))) : 0;
+  let min = 0, max = span;
+  for (let i = 0; i < focus; i++) min += heights[i] + g;
+  for (let i = focus + 1; i < n; i++) max -= heights[i] + g;
+  let top = Math.max(strip.top, min), bottom = Math.min(strip.bottom, max);
+  if (bottom - top < h) {
+    const centre = (strip.top + strip.bottom) / 2;
+    let t = centre - h / 2;
+    if (t + h > max) t = strip.bottom - h;
+    else if (t < min) t = strip.top;
+    top = Math.max(min, Math.min(t, max - h));
+    bottom = top + h;
+  }
+  const rest = spreadLabels(centres, heights, span, g);
+  // As in placeTitles: titles that were pushed together start again from their own centres.
+  const touching = (i: number) => rest[i + 1] - (rest[i] + heights[i]) <= g + 0.5;
+  let a = focus, b = focus;
+  while (a > 0 && touching(a - 1)) a--;
+  while (b < n - 1 && touching(b)) b++;
+  const own = (i: number) => i >= a && i <= b ? Math.min(Math.max(0, centres[i] - heights[i] / 2), Math.max(0, span - heights[i])) : rest[i];
+  const y = rest.slice();
+  y[focus] = (top + bottom - h) / 2;
+  let limit = top - g;
+  for (let i = focus - 1; i >= 0; i--) {
+    y[i] = Math.min(own(i), limit - heights[i]);
+    limit = y[i] - g;
+  }
+  limit = bottom + g;
+  for (let i = focus + 1; i < n; i++) {
+    y[i] = Math.max(own(i), limit);
+    limit = y[i] + heights[i] + g;
+  }
+  // Keep the far titles on the track; the room reserved above means none is pushed into the band.
+  let low = 0;
+  for (let i = 0; i < focus; i++) { y[i] = Math.max(y[i], low); low = y[i] + heights[i] + g; }
+  let high = span;
+  for (let i = n - 1; i > focus; i--) { y[i] = Math.min(y[i], high - heights[i]); high = y[i] - g; }
+  return { tops: y, band: [top, bottom] };
+}
+
 /** Place labels near their wanted centres without overlapping: each label keeps at least `gap`
  *  from the next, and all stay within [0, span]. Returns each label's top. */
 export function spreadLabels(want: number[], heights: number[], span: number, gap = 3): number[] {

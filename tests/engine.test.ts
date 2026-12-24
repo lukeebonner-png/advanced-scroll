@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { tidyOutline } from '../src/engine/bookOutline';
 import { followSmooth } from '../src/advanced-scroll/glide';
 import { buildRibbon, layoutRibbon, NAME_GAP, ribbonFocus, ribbonHere, ribbonOrdinal } from '../src/advanced-scroll/pageLoupe';
-import { buildRail, partAt, placeTitles, spreadLabels, thumbClearance } from '../src/advanced-scroll/pageRail';
+import { buildRail, partAt, placeFitted, placeTitles, spreadLabels, thumbClearance } from '../src/advanced-scroll/pageRail';
 import { buildScrub, fractionAtOffset, fractionOf, pageLabel, pageOrdinal, targetAt, thumbOffset, thumbTopForPointer } from '../src/advanced-scroll/pageScrub';
 import type { SubsectionEntry } from '../src/engine/schema';
 import { GATE, gateStep, type GateState } from '../src/advanced-scroll/scrollGate';
@@ -115,5 +115,58 @@ describe('scrollGate', () => {
   it('opens for a fast scroll, not for reading', () => {
     expect(run(60, 40)).toBe(true);
     expect(run(5, 40)).toBe(false);
+  });
+});
+
+describe('placeFitted', () => {
+  const heights = [20, 20, 20, 20, 20];
+  /** Every title on the track, none overlapping, none but the highlighted one in the band. */
+  const check = (out: { tops: number[]; band: [number, number] }, hs: number[], span: number, focus: number) => {
+    const [top, bottom] = out.band;
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(bottom).toBeLessThanOrEqual(span);
+    out.tops.forEach((y, i) => {
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y + hs[i]).toBeLessThanOrEqual(span + 1e-6);
+      if (i) expect(y).toBeGreaterThanOrEqual(out.tops[i - 1] + hs[i - 1] - 1e-6);
+      if (i !== focus) expect(Math.min(y + hs[i], bottom) - Math.max(y, top)).toBeLessThanOrEqual(1e-6);
+    });
+    expect(out.tops[focus]).toBeGreaterThanOrEqual(top - 1e-6);
+    expect(out.tops[focus] + hs[focus]).toBeLessThanOrEqual(bottom + 1e-6);
+  };
+  const centres = (strips: [number, number][]) => strips.map(([a, b]) => (a + b) / 2);
+  const run = (strips: [number, number][], focus: number, span = 400) => {
+    const out = placeFitted(centres(strips), heights, span, focus, { top: strips[focus][0], bottom: strips[focus][1] });
+    check(out, heights, span, focus);
+    return out;
+  };
+  it('is the strip itself when the part is taller than its title', () => {
+    expect(run([[0, 60], [60, 120], [120, 280], [280, 340], [340, 400]], 2).band).toEqual([120, 280]);
+  });
+  it('centres the title on a short part away from the ends', () => {
+    const out = run([[0, 120], [120, 196], [196, 204], [204, 300], [300, 400]], 2);
+    expect(out.band).toEqual([190, 210]);
+    expect(out.tops[2]).toBe(190);
+  });
+  it('pins the title’s bottom to a short last part’s bottom', () => {
+    expect(run([[0, 100], [100, 200], [200, 300], [300, 392], [392, 400]], 4).band).toEqual([380, 400]);
+  });
+  it('pins the title’s top to a short first part’s top', () => {
+    expect(run([[0, 6], [6, 100], [100, 200], [200, 300], [300, 400]], 0).band).toEqual([0, 20]);
+  });
+  it('pins to the part’s edge near an end where the titles beyond still fit', () => {
+    expect(run([[0, 250], [250, 300], [300, 366], [366, 372], [372, 400]], 3).band).toEqual([352, 372]);
+  });
+  it('lifts the band only as far as the titles below need', () => {
+    expect(run([[0, 300], [300, 340], [340, 390], [390, 395], [395, 400]], 3).band).toEqual([352, 372]);
+    expect(run([[0, 300], [300, 340], [340, 390], [390, 395], [395, 400]], 2).band).toEqual([324, 344]);
+  });
+  it('shunts colliding neighbours out of the band', () => {
+    const out = run([[0, 190], [190, 195], [195, 205], [205, 210], [210, 400]], 2);
+    expect(out.tops).toEqual([expect.any(Number), 162, 190, 218, expect.any(Number)]);
+  });
+  it('closes the gaps before anything leaves a crowded track', () => {
+    const hs = Array(10).fill(20), strips = hs.map((_, i) => [i * 21, i * 21 + 21]);
+    for (let f = 0; f < 10; f++) check(placeFitted(strips.map(s => s[0] + 10.5), hs, 210, f, { top: strips[f][0], bottom: strips[f][1] }), hs, 210, f);
   });
 });

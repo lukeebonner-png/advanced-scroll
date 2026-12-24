@@ -19,7 +19,8 @@ one of the repositories is public.
 ## What the app supplies
 
 - `<PageDisplay>` with `titles`, `scrub` (sections and their page spans, in order, not overlapping),
-  `reading` (a `PlaceFeed`, from `useReadingFeed`) and `onJump`. The rest of the props are optional.
+  `reading` (a `PlaceFeed`, from `useReadingFeed`) and `onJump`. The rest of the props are optional
+  (`fitBand` holds the blue to the current part, shared with no neighbouring title).
 - A scrolling frame `#book-scroll.book-scroll` under `html.book-bar-hidden`. Every element between
   `body` and the frame has to pass the screen height down (`height: 100%`), or the page never scrolls.
 - Sticky header `.appbar` (add `.bookbar` for the reading header). `data-fixed-height` on it says its

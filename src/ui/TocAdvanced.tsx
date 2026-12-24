@@ -102,7 +102,7 @@ export function TocAdvanced({ headings, here, pageCount, query, setQuery, onPick
       </div>
       <PageDisplay titles={model.titles} reading={feed} scrub={model.scrub} outline={model.outline} onJump={onJump}
         bar={settings.scrollbar} map={settings.scrollbar} magnify={settings.magnifier} fastAutoShow={settings.fastAutoShow}
-        gateConfig={gateForSensitivity(settings.sensitivity)} idleMs={settings.fadeSec * 1000} formatPage={formatPage} />
+        gateConfig={gateForSensitivity(settings.sensitivity)} idleMs={settings.fadeSec * 1000} formatPage={formatPage} fitBand />
     </div>
   );
 }

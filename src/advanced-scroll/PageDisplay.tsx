@@ -22,7 +22,7 @@ import type { JumpOpts } from './sectionReach';
 import { streamQueue } from './streamQueue';
 import { createThumbChase } from './thumbChase';
 import { gateStep, GATE, type GateConfig, type GateState } from './scrollGate';
-import { buildRail, partAt, placeTitles, thumbClearance } from './pageRail';
+import { buildRail, partAt, placeFitted, placeTitles, thumbClearance } from './pageRail';
 import { buildRibbon, ribbonFromStrips, layoutRibbon, nameBlocks, NAME_BLOCK, loupeCentre, setRibbonPlaces, ribbonFocus, ribbonHere, ribbonOrdinal } from './pageLoupe';
 import { followAt, followSmooth, GLIDE_MS, glideToward } from './glide';
 import type { BookOutline } from './outline';
@@ -41,7 +41,7 @@ const NO_OUTLINE: BookOutline = {};
  *  and place on the bar; only each title's own edge, top corner to bottom corner, varies. */
 const THUMB_PAD = { radius: 64, reach: 46 };
 
-export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLINE, onJump, bar = true, magnify = true, map = magnify, idleMs = PAGE_DISPLAY_IDLE_MS, headTitles = titles, formatPage, fastAutoShow = true, gateConfig = GATE }: {
+export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLINE, onJump, bar = true, magnify = true, map = magnify, idleMs = PAGE_DISPLAY_IDLE_MS, headTitles = titles, formatPage, fastAutoShow = true, gateConfig = GATE, fitBand = false }: {
   titles: Record<string, string>;
   /** Where the reader is (the printed page and its contents entry). */
   reading: PlaceFeed;
@@ -70,6 +70,9 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
   fastAutoShow?: boolean;
   /** The fast-scroll trigger. Defaults to GATE, today's thresholds. */
   gateConfig?: GateConfig;
+  /** Hold the blue to the part's own strip and title, shared with no neighbour (see placeFitted). Off,
+   *  it spans the strip and the title wherever that lands. */
+  fitBand?: boolean;
 }) {
   const written = useRef(formatPage);
   written.current = formatPage;
@@ -79,6 +82,8 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
   autoShow.current = fastAutoShow;
   const gateCfg = useRef(gateConfig);
   gateCfg.current = gateConfig;
+  const fit = useRef(fitBand);
+  fit.current = fitBand;
   const magnifyRef = useRef(magnify);
   magnifyRef.current = magnify;
   const { page, section } = usePlace(reading);
@@ -604,13 +609,15 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
     const centres = rail.parts.map(p => (p.top + p.height / 2) / 100 * h);
     const p = rail.parts[cp];
     const stripTop = p ? p.top / 100 * h : 0, stripBottom = p ? stripTop + Math.max(3, p.height / 100 * h) : 0;
-    // The highlight claims its whole strip as well as its title: no neighbour may sit inside it.
-    const tops = placeTitles(centres, heights, ch, cp, 8, p ? { top: stripTop, bottom: stripBottom } : undefined);
+    // With fitBand the blue is held to the strip and its title (placeFitted). Otherwise the highlight
+    // claims its whole strip as well as its title: no neighbour may sit inside it.
+    const fitted = fit.current && p && heights[cp] != null ? placeFitted(centres, heights, ch, cp, { top: stripTop, bottom: stripBottom }) : null;
+    const tops = fitted?.tops ?? placeTitles(centres, heights, ch, cp, 8, p ? { top: stripTop, bottom: stripBottom } : undefined);
     // Where each title and the blue are heading. The frame loop moves them there, and moves the
     // titles round the thumb from where they are on the way, so the two motions are one.
-    const blue: [number, number] | null = p && heights[cp] != null
+    const blue: [number, number] | null = fitted?.band ?? (p && heights[cp] != null
       ? [Math.min(stripTop, tops[cp]), Math.max(stripBottom, tops[cp] + heights[cp])]
-      : null;
+      : null);
     mapAim.current = { tops, heights, els, blue, fuzzW };
     if (wake) wakeTick.current();
   }, [rail]);

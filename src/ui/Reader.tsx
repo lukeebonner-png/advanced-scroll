@@ -281,7 +281,7 @@ export function Reader({ source, docId, menu, onReady }: { source: DocumentSourc
       </div>
       {display && !tocAdvanced && (
         <PageDisplay titles={model.titles} headTitles={model.headings} reading={feed} scrub={units} outline={model.outline} onJump={jumpTo}
-          bar={settings.scrollbar} map={settings.scrollbar} magnify={settings.magnifier} fastAutoShow={settings.fastAutoShow} gateConfig={gateForSensitivity(settings.sensitivity)} idleMs={settings.fadeSec * 1000} formatPage={formatPage} />
+          bar={settings.scrollbar} map={settings.scrollbar} magnify={settings.magnifier} fastAutoShow={settings.fastAutoShow} gateConfig={gateForSensitivity(settings.sensitivity)} idleMs={settings.fadeSec * 1000} formatPage={formatPage} fitBand />
       )}
       {toc && <Contents entries={subsectionIndex} pos={Number(feed.get().page ?? 1) - 1} pageCount={pageCount} onClose={() => setToc(false)} onAdvanced={onTocAdvanced} onPick={p => { setToc(false); void goToPage(Math.min(pageCount, Math.floor(p) + 1)); }} />}
     </>
