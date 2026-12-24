@@ -4,6 +4,7 @@ import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { RawDocument } from '../engine/assemble';
 import type { Level } from '../engine/schema';
+import { dominantFont, pdfFontName, tally, type FontTally } from '../lib/fontNames';
 import { layoutPdf, type PdfMark, type PdfPage } from './pdfLayout';
 import { GlyphForms, glyphStream, itemsToLines, respace, type TextItem } from './pdfText';
 
@@ -32,6 +33,13 @@ async function bookmarks(pdf: pdfjs.PDFDocumentProxy): Promise<PdfMark[]> {
   return out.sort((a, b) => a.page - b.page);
 }
 
+/** the family of one run, from the loaded font's name and pdf.js's generic for it */
+function fontOf(page: Page, name: string, generic: string | undefined): string | undefined {
+  let own: string | undefined;
+  try { own = (page.commonObjs.get(name) as { name?: string }).name; } catch { /* never drawn with: the generic will do */ }
+  return pdfFontName(own, generic);
+}
+
 /** italic (1) and bold (2), from the font's own name */
 function fontStyle(page: Page, name: string, seen: Map<string, number>): number {
   let style = seen.get(name);
@@ -48,7 +56,7 @@ function fontStyle(page: Page, name: string, seen: Map<string, number>): number 
   return style;
 }
 
-async function readPage(page: Page, fonts: Map<string, number>, forms: GlyphForms): Promise<PdfPage> {
+async function readPage(page: Page, fonts: Map<string, number>, forms: GlyphForms, families: FontTally): Promise<PdfPage> {
   const ops = await page.getOperatorList();
   const content = await page.getTextContent({ includeMarkedContent: true });
   const [left, bottom, right, top] = page.view;
@@ -67,6 +75,7 @@ async function readPage(page: Page, fonts: Map<string, number>, forms: GlyphForm
     if (Math.abs(t[1]) > Math.abs(t[0]) && (x < edge || x > right - left - edge)) continue;
     // text parked off the page (trim marks, slugs) is not part of it
     if (x > right - left || y > top - bottom || x + it.width < 0 || y < -1) continue;
+    if (!marked[marked.length - 1]) tally(families, fontOf(page, it.fontName, content.styles[it.fontName]?.fontFamily), it.str);
     items.push({ str: it.str, transform: [t[0], t[1], t[2], t[3], x, y], height: it.height, width: it.width, hasEOL: it.hasEOL, artifact: !!marked[marked.length - 1], style: fontStyle(page, it.fontName, fonts) });
   }
   return { lines: itemsToLines(respace(items, glyphStream(ops.fnArray, ops.argsArray, pdfjs.OPS, forms))), width: right - left, height: top - bottom };
@@ -77,11 +86,12 @@ export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgr
   try {
     const pdf = await task.promise;
     const fonts = new Map<string, number>(), forms = new GlyphForms();
+    const families: FontTally = new Map();
     const pages: PdfPage[] = [];
     let lines = 0;
     for (let i = 0; i < pdf.numPages; i++) {
       const page = await pdf.getPage(i + 1);
-      const read = await readPage(page, fonts, forms);
+      const read = await readPage(page, fonts, forms, families);
       page.cleanup();
       lines += read.lines.length;
       pages.push(read);
@@ -90,7 +100,9 @@ export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgr
     if (!lines) throw new Error('This PDF has no text layer (scanned or image-only). OCR is not part of v1.');
     const meta = await pdf.getMetadata().catch(() => null);
     const info = (meta?.info ?? {}) as { Title?: string; Author?: string };
-    return layoutPdf(pages, { fallbackTitle, title: info.Title, author: info.Author, labels: await pdf.getPageLabels(), bookmarks: await bookmarks(pdf), smallCaps: forms.smallCaps() });
+    const fontFamily = dominantFont(families);
+    const doc = layoutPdf(pages, { fallbackTitle, title: info.Title, author: info.Author, labels: await pdf.getPageLabels(), bookmarks: await bookmarks(pdf), smallCaps: forms.smallCaps() });
+    return fontFamily ? { ...doc, fontFamily } : doc;
   } finally {
     await task.destroy();
   }

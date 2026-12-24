@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DEFAULTS, saveSettings, useSettings, type Appearance, type TextSize } from '../lib/settings';
-import { ScrollingSettingsControls, SettingHead } from '../advanced-scroll/ScrollingSettings';
+import { ResetSetting, ScrollingSettingsControls, SettingHead } from '../advanced-scroll/ScrollingSettings';
 import { getUploaded, PREVIEWS } from '../lib/documents';
 import { savedPage } from '../lib/place';
 import { isSavedId, savedMeta, SAVED_PREFIX } from '../lib/saved';
@@ -24,6 +24,22 @@ function Seg<T extends string | number>({ name, value, options, onChange, classN
           <span>{o.label}</span>
         </label>
       ))}
+    </div>
+  );
+}
+
+/** A switch row, marked up as the Scrolling switches are. */
+function FontSwitch({ id, label, hint, checked, atDefault, onChange, onReset }: {
+  id: string; label: string; hint: string; checked: boolean; atDefault: boolean; onChange(v: boolean): void; onReset(): void;
+}) {
+  return (
+    <div className="set-row set-ctl">
+      <label className="set-row-text" htmlFor={id}>
+        <span className="set-label">{label}</span>
+        <span className="set-hint" id={`${id}-h`}>{hint}</span>
+      </label>
+      <input id={id} type="checkbox" role="switch" aria-label={label} aria-describedby={`${id}-h`} checked={checked} onChange={e => onChange(e.target.checked)} />
+      <ResetSetting name={label} atDefault={atDefault} onReset={onReset} />
     </div>
   );
 }
@@ -80,6 +96,18 @@ export function SettingsPage({ done }: { done: string }) {
             <Seg name="appearance" value={s.appearance} options={APPEARANCES} onChange={appearance => saveSettings({ appearance })} />
           </div>
           <p className="set-hint">Match device follows the light or dark setting on your phone or computer. Choosing Light or Dark keeps it that way on this device only.</p>
+        </section>
+
+        <section aria-labelledby="set-font">
+          <h2 id="set-font">Font</h2>
+          <FontSwitch id="set-original-font" label="Retain original document font" checked={s.retainOriginalFont}
+            hint="Shows an imported document in its original font, or a close match on this device, when the PDF, EPUB, DOCX, HTML or JSON file names one. Otherwise, and when off, the text is in EB Garamond. On is the default."
+            atDefault={s.retainOriginalFont === DEFAULTS.retainOriginalFont} onChange={retainOriginalFont => saveSettings({ retainOriginalFont })}
+            onReset={() => saveSettings({ retainOriginalFont: DEFAULTS.retainOriginalFont })} />
+          <FontSwitch id="set-match-font" label="Match UI to document font" checked={s.matchUiToDocFont}
+            hint="Sets the magnifier, section labels, header and contents list in the same font as the document text. Off keeps them in EB Garamond. Off is the default."
+            atDefault={s.matchUiToDocFont === DEFAULTS.matchUiToDocFont} onChange={matchUiToDocFont => saveSettings({ matchUiToDocFont })}
+            onReset={() => saveSettings({ matchUiToDocFont: DEFAULTS.matchUiToDocFont })} />
         </section>
 
         <section aria-labelledby="set-scrolling">

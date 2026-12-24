@@ -35,6 +35,8 @@ export interface RawDocument {
   noExcerpts?: boolean;
   /** quote a sentence only after this many pages without a heading or an earlier quote */
   excerptGap?: number;
+  /** the family most of the text is set in, when the file says */
+  fontFamily?: string;
 }
 
 function splitLong(raw: RawSection[], maxWords: number): RawSection[] {
@@ -138,6 +140,7 @@ export function assemble(doc: RawDocument, id = 'upload', wordsPerPage = WORDS_P
     pageCount, wordCount, sectionCount: sections.length, entryCount: subsectionIndex.length,
     pageLabeling: doc.pageLabeling ?? `Virtual pages of about ${wordsPerPage} words`,
     ...(doc.pageLabels ? { pageLabels: doc.pageLabels } : {}),
+    ...(doc.fontFamily ? { fontFamily: doc.fontFamily } : {}),
     chunks: chunks.map((c, k) => ({ id: c.id, path: `chunks/${c.id}.json`, firstSection: k * CHUNK_SECTIONS, sectionCount: c.sections.length })),
   };
   return { manifest, scrollMap, subsectionIndex, loadChunk: memoryLoader(chunks) };

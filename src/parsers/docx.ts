@@ -3,6 +3,7 @@
  *  headers and footers are separate parts and are never read. */
 import JSZip from 'jszip';
 import type { RawDocument } from '../engine/assemble';
+import { dominantFont, tally, type FontTally } from '../lib/fontNames';
 import { BOLD, BREAK, ITALIC, Rich, SMALL_CAPS, promoteHandMade, structured, toSections, type Item } from './structure';
 
 const children = (el: Element | null | undefined, name: string) => Array.from(el?.children ?? []).filter(c => c.localName === name);
@@ -11,14 +12,22 @@ const attr = (el: Element | undefined, name = 'val') => el?.getAttribute(`w:${na
 const on = (el: Element | undefined) => (el ? !['0', 'false', 'none', 'off'].includes(attr(el) ?? '1') : undefined);
 const WRAPPERS = ['sdt', 'sdtContent', 'ins', 'customXml', 'smartTag'];
 
-interface Run { b?: boolean; i?: boolean; sc?: boolean; caps?: boolean; size?: number; hidden?: boolean }
+interface Run { b?: boolean; i?: boolean; sc?: boolean; caps?: boolean; size?: number; hidden?: boolean; font?: string }
 interface Para { outline?: number; numId?: string; level?: number }
 interface Style extends Run, Para { name: string; basedOn?: string }
+
+/** A family name, or "theme:major" / "theme:minor" to be looked up in the theme. */
+function fontRef(rFonts: Element | undefined): string | undefined {
+  const theme = attr(rFonts, 'asciiTheme') ?? attr(rFonts, 'hAnsiTheme');
+  if (theme) return theme.startsWith('major') ? 'theme:major' : 'theme:minor';
+  return attr(rFonts, 'ascii') ?? attr(rFonts, 'hAnsi');
+}
 
 function runProps(rPr: Element | undefined): Run {
   const all: Run = {
     b: on(child(rPr, 'b')), i: on(child(rPr, 'i')), sc: on(child(rPr, 'smallCaps')), caps: on(child(rPr, 'caps')),
     hidden: on(child(rPr, 'vanish')), size: Number(attr(child(rPr, 'sz'))) || undefined,
+    font: fontRef(child(rPr, 'rFonts')),
   };
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined));
 }
@@ -87,6 +96,11 @@ export async function parseDocx(data: ArrayBuffer, fallbackTitle: string): Promi
   };
   const footnotes = await notes('word/footnotes.xml', 'footnote'), endnotes = await notes('word/endnotes.xml', 'endnote');
 
+  const theme = await part('word/theme/theme1.xml');
+  const themeFont = (which: string) => theme?.getElementsByTagName(`a:${which}Font`)[0]?.getElementsByTagName('a:latin')[0]?.getAttribute('typeface') || undefined;
+  const themed: Record<string, string | undefined> = { 'theme:major': themeFont('major'), 'theme:minor': themeFont('minor') };
+  const families: FontTally = new Map();
+
   const items: Item[] = [];
   const weights = new Map<number, number>();
   let noteCount = 0;
@@ -100,6 +114,7 @@ export async function parseDocx(data: ArrayBuffer, fallbackTitle: string): Promi
     const rich = new Rich();
     const pending: string[] = [];
     let chars = 0, boldChars = 0, sizeSum = 0;
+    const set: FontTally = new Map();
     const run = (r: Element) => {
       const rPr = child(r, 'rPr');
       const look: Run = { ...defaults, ...style, ...resolve(attr(child(rPr, 'rStyle'))), ...runProps(rPr) };
@@ -109,6 +124,7 @@ export async function parseDocx(data: ArrayBuffer, fallbackTitle: string): Promi
         const shown = look.caps ? text.toUpperCase() : text;
         const n = shown.replace(/\s+/g, '').length;
         chars += n; sizeSum += n * (look.size ?? 20); if (look.b) boldChars += n;
+        tally(set, look.font?.startsWith('theme:') ? themed[look.font] : look.font, shown);
         rich.push(shown, bits);
       };
       for (const c of Array.from(r.children)) {
@@ -145,6 +161,8 @@ export async function parseDocx(data: ArrayBuffer, fallbackTitle: string): Promi
       const outline = props.outline !== undefined && props.outline < 9 ? props.outline + 1 : undefined;
       const depth = heading ? Number(heading) : outline;
       const size = chars ? sizeSum / chars : 20;
+      // body text decides the font; headings and the title are often set apart
+      if (!depth && name !== 'title' && name !== 'subtitle') for (const [f, n] of set) families.set(f, (families.get(f) ?? 0) + n);
       weights.set(Math.round(size), (weights.get(Math.round(size)) ?? 0) + chars);
       if (name === 'title' && !titleText) { titleText = x; items.push({ k: 'p', x, h: 1 }); }
       else if (depth) items.push({ k: 'p', x, h: depth });
@@ -189,11 +207,12 @@ export async function parseDocx(data: ArrayBuffer, fallbackTitle: string): Promi
   };
   blocks(body);
 
+  const fontFamily = dominantFont(families);
   const usual = [...weights].sort((a, b) => b[1] - a[1])[0]?.[0] || 20;
   const promoted = promoteHandMade(items.map(it => (it.look ? { ...it, look: { ...it.look, size: it.look.size / usual } } : it)));
   const sections = toSections(promoted);
   const given = child(await part('docProps/core.xml'), 'title')?.textContent?.trim();
   const tops = promoted.filter(i => i.h === 1);
   const title = titleText || given || (tops.length === 1 ? tops[0].x : fallbackTitle);
-  return { title: title.replace(/\s+/g, ' '), source: 'Word document', sections, ...structured(sections) };
+  return { title: title.replace(/\s+/g, ' '), source: 'Word document', sections, ...structured(sections), ...(fontFamily ? { fontFamily } : {}) };
 }

@@ -9,11 +9,15 @@ export type Appearance = 'device' | 'light' | 'dark';
 export interface Settings extends ScrollingSettings {
   textSize: TextSize;
   appearance: Appearance;
+  /** show a document in the font its file names, where it names one */
+  retainOriginalFont: boolean;
+  /** set the magnifier, labels, header and contents in the same font as the text */
+  matchUiToDocFont: boolean;
 }
 
 export { FADE_MIN, FADE_MAX, secondsLabel } from '../advanced-scroll/scrollSettings';
 
-export const DEFAULTS: Settings = { ...SCROLLING_DEFAULTS, textSize: 'device', appearance: 'device' };
+export const DEFAULTS: Settings = { ...SCROLLING_DEFAULTS, textSize: 'device', appearance: 'device', retainOriginalFont: true, matchUiToDocFont: false };
 /** v2: text size now starts at Match device, so choices saved by the first version are not carried over.
  *  Settings saved before fastAutoShow and sensitivity existed keep the same key; the missing fields read as their defaults. */
 export const KEY = 'advanced-scroll:settings:v2';
@@ -27,6 +31,8 @@ export function readSettings(raw: string | null): Settings {
       ...readScrollingSettings(v),
       textSize: v.textSize === 'device' || (typeof v.textSize === 'number' && [1, 2, 3, 4, 5].includes(v.textSize)) ? v.textSize : DEFAULTS.textSize,
       appearance: v.appearance === 'light' || v.appearance === 'dark' ? v.appearance : 'device',
+      retainOriginalFont: typeof v.retainOriginalFont === 'boolean' ? v.retainOriginalFont : DEFAULTS.retainOriginalFont,
+      matchUiToDocFont: typeof v.matchUiToDocFont === 'boolean' ? v.matchUiToDocFont : DEFAULTS.matchUiToDocFont,
     };
   } catch {
     return { ...DEFAULTS };

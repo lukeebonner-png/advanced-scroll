@@ -9,6 +9,7 @@ import {
 import { pageLabelAt, type DocumentSource, type Section } from '../engine/schema';
 import { buildModel, mapLines, takeModel, unitAt } from '../lib/adapter';
 import { useSettings } from '../lib/settings';
+import { useDocumentFont } from './documentFont';
 import { savedPage, savePage } from '../lib/place';
 import { Contents } from './Contents';
 import { BackIcon } from './TopBar';
@@ -51,6 +52,7 @@ export function Reader({ source, docId, menu, onReady }: { source: DocumentSourc
   const { manifest, scrollMap, subsectionIndex } = source;
   const settings = useSettings();
   const narrow = useNarrow();
+  useDocumentFont(manifest.fontFamily, settings.retainOriginalFont, settings.matchUiToDocFont);
   const pageCount = manifest.pageCount;
   // read again when the screen crosses the narrow line, not on every change a phone's toolbars make
   const lines = useMemo(() => mapLines(window.innerHeight), [narrow]);

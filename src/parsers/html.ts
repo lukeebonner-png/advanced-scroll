@@ -3,6 +3,8 @@
  *  pages that style headings by hand are read from their bold or large type instead. */
 import type { RawDocument } from '../engine/assemble';
 import { parseText } from './txt';
+import { fontRules, inheritedFont, ownFont, type FontRules } from './cssFonts';
+import { dominantFont, tally, type FontTally } from '../lib/fontNames';
 import { BOLD, BREAK, ITALIC, Rich, SMALL_CAPS, promoteHandMade, stripGutenberg, structured, toSections, type Item } from './structure';
 
 const SKIP = new Set(['script', 'style', 'noscript', 'template', 'svg', 'nav', 'head', 'iframe', 'object', 'form', 'button', 'select', 'input', 'textarea', 'video', 'audio', 'canvas', 'dialog', 'menu']);
@@ -101,7 +103,7 @@ export interface Mark { label: string; depth: number }
 
 /** The blocks and headings under `root`. `marks` names element ids that a contents list points at
  *  (the empty string stands for the top), for chapters that carry no heading of their own. */
-export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks: Map<string, Mark> = new Map()): Item[] {
+export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks: Map<string, Mark> = new Map(), fonts?: { rules: FontRules; tally: FontTally }): Item[] {
   const items: Item[] = [];
   const total = (root.textContent ?? '').length;
   const rich = new Rich();
@@ -145,11 +147,12 @@ export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks:
     return squeeze(out) || squeeze(alt);
   };
 
-  const walk = (node: Node, style: number, size: number, bold: boolean) => {
+  const walk = (node: Node, style: number, size: number, bold: boolean, font?: string) => {
     if (node.nodeType === 3) {
       const text = node.textContent ?? '';
       const n = text.replace(/\s+/g, '').length;
       if (n) { chars += n; sizeSum += n * size; if (bold) boldChars += n; breaks = 0; }
+      if (fonts) tally(fonts.tally, font, text);
       rich.push(text, style);
       return;
     }
@@ -193,6 +196,7 @@ export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks:
         cells.forEach((c, n) => {
           if (!squeeze(c.textContent)) return;
           if (n) rich.push(' · ');
+          if (fonts) tally(fonts.tally, ownFont(c, fonts.rules) ?? ownFont(el, fonts.rules) ?? font, c.textContent ?? '');
           inner(c, style | (c.localName === 'th' ? BOLD : 0));
         });
         kind = 'row';
@@ -215,7 +219,8 @@ export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks:
       const parent = el.parentElement;
       marker = parent?.localName === 'ol' ? `${(Number(parent.getAttribute('start')) || 1) + Array.from(parent.children).indexOf(el)}.` : '•';
     }
-    el.childNodes.forEach(c => walk(c, mine, next, heavy));
+    const face = fonts ? ownFont(el, fonts.rules) ?? font : undefined;
+    el.childNodes.forEach(c => walk(c, mine, next, heavy, face));
     if (block) { flush(); kind = was.kind; indent = was.indent; }
     if (tag === 'li') { indent = was.indent; marker = ''; }
     if (tag === 'ul' || tag === 'ol') lists--;
@@ -233,7 +238,7 @@ export function htmlItems(root: Element, classes: ClassLooks = new Map(), marks:
     if (BLOCK.has(tag)) rich.push(' ');
   };
 
-  walk(root, 0, 1, false);
+  walk(root, 0, 1, false, fonts && inheritedFont(root, fonts.rules));
   flush();
   return items;
 }
@@ -256,12 +261,17 @@ export function parseHtml(html: string, fallbackTitle: string): RawDocument {
   const held = pres.reduce((n, p) => n + (p.textContent ?? '').length, 0);
   if (held > 2000 && held >= (body.textContent ?? '').length * 0.8) {
     const raw = parseText(pres.map(p => p.textContent ?? '').join('\n\n'), title || fallbackTitle);
-    return { ...raw, title: title || raw.title, source: 'HTML file' };
+    const rules = fontRules(Array.from(doc.querySelectorAll('style'), s => s.textContent ?? '').join('\n'));
+    const fontFamily = pres[0] && (ownFont(pres[0], rules) ?? inheritedFont(pres[0], rules));
+    return { ...raw, title: title || raw.title, source: 'HTML file', ...(fontFamily ? { fontFamily } : {}) };
   }
 
-  const classes = classLooks(Array.from(doc.querySelectorAll('style'), s => s.textContent ?? '').join('\n'));
-  const items = promoteHandMade(relativeSizes(stripGutenberg(htmlItems(mainPart(body), classes))));
+  const css = Array.from(doc.querySelectorAll('style'), s => s.textContent ?? '').join('\n');
+  const classes = classLooks(css);
+  const fonts = { rules: fontRules(css), tally: new Map() as FontTally };
+  const items = promoteHandMade(relativeSizes(stripGutenberg(htmlItems(mainPart(body), classes, undefined, fonts))));
+  const fontFamily = dominantFont(fonts.tally);
   const sections = toSections(items);
   const tops = items.filter(i => i.h === 1);
-  return { title: title || (tops.length === 1 ? tops[0].x : fallbackTitle), source: 'HTML file', sections, ...structured(sections) };
+  return { title: title || (tops.length === 1 ? tops[0].x : fallbackTitle), source: 'HTML file', sections, ...structured(sections), ...(fontFamily ? { fontFamily } : {}) };
 }

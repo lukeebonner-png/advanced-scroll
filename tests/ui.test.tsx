@@ -18,7 +18,7 @@ const html = (el: React.ReactElement) => { const d = document.createElement('div
 
 describe('settings defaults', () => {
   it('matches the device for text and appearance, and fades after 2 seconds', () => {
-    expect(DEFAULTS).toEqual({ magnifier: true, scrollbar: true, fastAutoShow: true, sensitivity: 3, textSize: 'device', appearance: 'device', fadeSec: 2 });
+    expect(DEFAULTS).toEqual({ magnifier: true, scrollbar: true, fastAutoShow: true, sensitivity: 3, textSize: 'device', appearance: 'device', fadeSec: 2, retainOriginalFont: true, matchUiToDocFont: false });
     expect(TEXT_PX).toEqual([17, 19, 25, 33, 40]);
   });
   it('takes a fade of 1 to 8 whole seconds only', () => {

@@ -71,7 +71,7 @@ describe('saved scrolling settings', () => {
   });
   it('migrates settings saved before the new fields existed, keeping the old choices', () => {
     const old = JSON.stringify({ magnifier: false, scrollbar: true, textSize: 4, appearance: 'dark', fadeSec: 5 });
-    expect(readSettings(old)).toEqual({ magnifier: false, scrollbar: true, fastAutoShow: true, sensitivity: 3, fadeSec: 5, textSize: 4, appearance: 'dark' });
+    expect(readSettings(old)).toEqual({ magnifier: false, scrollbar: true, fastAutoShow: true, sensitivity: 3, fadeSec: 5, textSize: 4, appearance: 'dark', retainOriginalFont: true, matchUiToDocFont: false });
   });
   it('rejects junk in the new fields', () => {
     expect(readSettings(JSON.stringify({ fastAutoShow: 'no', sensitivity: 9 })).fastAutoShow).toBe(true);
@@ -106,7 +106,7 @@ describe('the Settings page controls', () => {
   });
   afterEach(() => { act(() => root.unmount()); el.remove(); localStorage.clear(); });
 
-  const NAMES = ['Text size', 'Appearance', 'Magnifying fuzz box', 'Scroll bar fuzz box', 'Auto-show on fast scroll', 'Fast-scroll sensitivity', 'Magnifier fade'];
+  const NAMES = ['Text size', 'Appearance', 'Magnifying fuzz box', 'Scroll bar fuzz box', 'Auto-show on fast scroll', 'Fast-scroll sensitivity', 'Magnifier fade', 'Retain original document font', 'Match UI to document font'];
 
   it('has a Reset to default for every setting, all disabled at defaults, and Reset all disabled too', () => {
     for (const n of NAMES) { expect(resetFor(n), n).not.toBeNull(); expect(resetFor(n).disabled, n).toBe(true); }
@@ -131,6 +131,8 @@ describe('the Settings page controls', () => {
     await click([...el.querySelectorAll<HTMLInputElement>('input[name=text]')].find(i => i.value === '4')!);
     await click([...el.querySelectorAll<HTMLInputElement>('input[name=appearance]')].find(i => i.value === 'dark')!);
     await click(byLabel('Scroll bar fuzz box'));
+    await click(byLabel('Retain original document font'));
+    await click(byLabel('Match UI to document font'));
     const saved = () => JSON.parse(localStorage.getItem(KEY)!);
     expect(saved()).toMatchObject({ fastAutoShow: false, sensitivity: 5, fadeSec: 6, textSize: 4, appearance: 'dark', scrollbar: false });
     for (const n of NAMES.filter(n => n !== 'Magnifying fuzz box')) expect(resetFor(n).disabled, n).toBe(false);
@@ -149,6 +151,10 @@ describe('the Settings page controls', () => {
     expect(saved().fadeSec).toBe(2);
     await click(resetFor('Scroll bar fuzz box'));
     expect(saved().scrollbar).toBe(true);
+    await click(resetFor('Retain original document font'));
+    expect(saved()).toMatchObject({ retainOriginalFont: true, matchUiToDocFont: true });
+    await click(resetFor('Match UI to document font'));
+    expect(saved().matchUiToDocFont).toBe(false);
     for (const n of NAMES) expect(resetFor(n).disabled, n).toBe(true);
   });
 

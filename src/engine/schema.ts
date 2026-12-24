@@ -74,6 +74,8 @@ export interface DocumentManifest {
   pageLabeling: string;
   /** Printed page labels by page index, when the source has its own (PDF). */
   pageLabels?: string[];
+  /** The family most of the source text was set in, when the file says (see lib/fontNames). */
+  fontFamily?: string;
   chunks: ChunkInfo[];
 }
 

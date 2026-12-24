@@ -342,3 +342,12 @@ html.book-bar-hidden .book-scroll .pg-n { display: none; }
 .load-meta { margin: 0.5rem 0 0; font-size: 13px; min-height: 1.2em; font-variant-numeric: tabular-nums; }
 .load-actions { text-align: center; }
 @media (prefers-reduced-motion: reduce) { .load-fill { transition: none; } }
+
+/* The document's own font (ui/documentFont.ts). The text takes it when "Retain original document font"
+   is on and the file names one; the engine and header read it through --book only when "Match UI to
+   document font" is on too. Otherwise neither attribute is set and everything stays in EB Garamond. */
+html[data-doc-font] .doc { font-family: var(--doc-font); font-variant-numeric: normal; font-feature-settings: normal; }
+html[data-ui-font] :is(.pdx, .appbar.bookbar, .drawer) { --book: var(--doc-font); }
+html[data-ui-font] .pdx { font-family: var(--book); }
+html[data-ui-font] :is(.pdx, .pd-loupe, .pc-col, .pd-num, .appbar.bookbar, .toc) { font-variant-numeric: normal; font-feature-settings: normal; }
+html[data-ui-font] .pc-num { font-variant-numeric: tabular-nums; }

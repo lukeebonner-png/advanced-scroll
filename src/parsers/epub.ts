@@ -3,6 +3,8 @@
  *  that carry no heading of their own. */
 import JSZip from 'jszip';
 import type { RawDocument } from '../engine/assemble';
+import { fontRules, type FontRules } from './cssFonts';
+import { dominantFont, type FontTally } from '../lib/fontNames';
 import { classLooks, htmlItems, relativeSizes, type ClassLooks, type Mark } from './html';
 import { stripGutenberg, promoteHandMade, structured, toSections, type Item } from './structure';
 
@@ -71,8 +73,13 @@ export async function parseEpub(data: ArrayBuffer, fallbackTitle: string): Promi
   if (ncx && !toc.size) { const text = await read(hrefOf(ncx)); if (text) readNcx(toc, hrefOf(ncx), text); }
 
   const classes: ClassLooks = new Map();
+  const rules: FontRules = new Map();
+  const families: FontTally = new Map();
   for (const item of items.values()) {
-    if (item.getAttribute('media-type') === 'text/css') classLooks((await read(hrefOf(item))) ?? '', classes);
+    if (item.getAttribute('media-type') !== 'text/css') continue;
+    const css = (await read(hrefOf(item))) ?? '';
+    classLooks(css, classes);
+    fontRules(css, rules);
   }
 
   const found: Item[] = [];
@@ -84,10 +91,14 @@ export async function parseEpub(data: ArrayBuffer, fallbackTitle: string): Promi
     if (!text) continue;
     // XHTML allows <a id="x"/>; the HTML parser would leave it open around what follows
     const html = text.replace(/<(a|span|div|p)\b([^<>]*?)\/>/g, '<$1$2></$1>');
-    for (const it of htmlItems(new DOMParser().parseFromString(html, 'text/html').body, classes, toc.get(path))) found.push(it);
+    const page = new DOMParser().parseFromString(html, 'text/html');
+    const own = fontRules(Array.from(page.querySelectorAll('style'), s => s.textContent ?? '').join('\n'), new Map(rules));
+    for (const it of htmlItems(page.body, classes, toc.get(path), { rules: own, tally: families })) found.push(it);
   }
   const sections = toSections(promoteHandMade(relativeSizes(stripGutenberg(found))));
+  const fontFamily = dominantFont(families);
   return {
+    ...(fontFamily ? { fontFamily } : {}),
     title: clean(all(opf, 'title')[0]?.textContent) || fallbackTitle,
     author: clean(all(opf, 'creator')[0]?.textContent) || undefined,
     source: 'EPUB file', sections, ...structured(sections),
