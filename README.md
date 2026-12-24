@@ -13,7 +13,7 @@ A variable-speed scroll bar and a magnifying fuzz box for very long documents. O
 - **Independent toggles.** Either box, both, or neither. Choices are kept in `localStorage`, with text size, appearance and fade delay.
 - **Chunked reading.** Only a window of sections is mounted; content loads on demand, so long documents open quickly.
 - **Deterministic parsing.** The same input always gives the same index.
-- **Private uploads.** Files are parsed in the browser and never leave your device.
+- **Private imports.** Files are parsed in the browser and never leave your device.
 
 ## Quick start
 
@@ -36,7 +36,7 @@ The parser uses only the Python standard library. It downloads its sources once 
 
 The build uses relative paths and hash routes, so `dist/` works from any static folder.
 
-## Upload formats
+## Import formats
 
 Everything is parsed client-side.
 
@@ -105,7 +105,7 @@ A preview is a folder:
 - `subsection-index.json`: the magnifier's lines: `id`, `label`, `pageLabel`, `pageIndex`, `ratio`, `level`, `heading`
 - `chunks/<id>.json`: the text, as sections of typed blocks
 
-An uploaded `.json` file is the same thing in one object: `{ manifest, scrollMap, subsectionIndex, sections }`.
+An imported `.json` file is the same thing in one object: `{ manifest, scrollMap, subsectionIndex, sections }`.
 
 ## License and attribution
 

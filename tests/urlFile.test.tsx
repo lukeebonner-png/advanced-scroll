@@ -75,11 +75,11 @@ describe('fetching a link', () => {
     const fetcher = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
     await expect(fileFromUrl('https://x.org/a.txt', fetcher as never)).rejects.toThrow(CORS_ERROR);
     expect(CORS_ERROR).toContain('no server');
-    expect(CORS_ERROR).toContain('save the file and upload it instead');
+    expect(CORS_ERROR).toContain('save the file and import it instead');
   });
 });
 
-describe('Upload page link field', () => {
+describe('Import page link field', () => {
   let host: HTMLDivElement | null = null;
   afterEach(() => { host?.remove(); host = null; vi.unstubAllGlobals(); });
   const mount = async () => {

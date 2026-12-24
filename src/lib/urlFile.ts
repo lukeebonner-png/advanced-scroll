@@ -4,7 +4,7 @@ import { ACCEPT } from '../parsers';
 
 export const URL_NOTE = 'Your browser fetches files straight from the link, with no server in between, so only links whose site allows direct browser access will load.';
 
-export const CORS_ERROR = 'That link could not be loaded. Because Advanced Scroll has no server, your browser asks the other site for the file directly, and browsers block that unless the site allows it. You can save the file and upload it instead.';
+export const CORS_ERROR = 'That link could not be loaded. Because Advanced Scroll has no server, your browser asks the other site for the file directly, and browsers block that unless the site allows it. You can save the file and import it instead.';
 
 const SUPPORTED = new Set(ACCEPT.split(',').map(s => s.slice(1)));
 
@@ -78,7 +78,7 @@ export async function fileFromUrl(input: string, fetcher: typeof fetch = fetch):
     throw new UrlError(CORS_ERROR);
   }
   if (!res.ok) {
-    throw new UrlError(`That link answered with an error (${res.status}${res.statusText ? ` ${res.statusText}` : ''}). Check the address, or save the file and upload it instead.`);
+    throw new UrlError(`That link answered with an error (${res.status}${res.statusText ? ` ${res.statusText}` : ''}). Check the address, or save the file and import it instead.`);
   }
   const name = inferFileName(url, res.headers.get('content-type'), res.headers.get('content-disposition'));
   const blob = await res.blob();

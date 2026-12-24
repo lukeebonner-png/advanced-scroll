@@ -20,7 +20,7 @@ function ProgressPanel({ snap, onRetry }: { snap: ProgressSnapshot | null; onRet
   if (s.stage === 'error') {
     return (
       <div className="load-progress" data-testid="preview-progress">
-        <p className="error" role="alert">{s.error} <a href="#/upload">Upload a file</a></p>
+        <p className="error" role="alert">{s.error} <a href="#/upload">Import a file</a></p>
         <p className="load-actions"><button type="button" className="btn" onClick={onRetry}>Try again</button></p>
       </div>
     );

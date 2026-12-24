@@ -86,7 +86,7 @@ describe('Share button on the Home screen', () => {
     expect(css).toMatch(/\.share-copied \{[^}]*opacity: 0; transition: opacity \.2s ease;/);
   });
 
-  it('does not appear on Settings, Install, Upload, License or the reader', async () => {
+  it('does not appear on Settings, Install, Import, License or the reader', async () => {
     for (const h of ['#/settings', '#/install', '#/upload', '#/license']) {
       location.hash = h;
       const m = await mount(createElement(App));
@@ -162,7 +162,7 @@ describe('Home screen third feature block', () => {
     const ps = third.querySelectorAll('p');
     expect(ps).toHaveLength(2);
     expect(ps[0].textContent).toBe('Indexes come from the document’s own structure by fixed rules. Your files never leave your browser. No AI is used. Code available on GitHub for easy integration into your own projects.');
-    expect(ps[1].textContent).toBe('Uploading your file accepts PDF, EPUB, DOCX, TXT, MD, HTML, JSON, and website URL limits apply.');
+    expect(ps[1].textContent).toBe('Importing your file accepts PDF, EPUB, DOCX, TXT, MD, HTML, JSON, and website URL limits apply.');
     expect(ps[0].querySelector('a')).toBeNull();
     expect(ps[1].querySelector('a')?.textContent).toBe('limits apply');
     expect(readFileSync('src/styles.css', 'utf8')).toMatch(/\.trio p \+ p \{ margin-top: calc\(3px \+ 0\.71em\); \}/);

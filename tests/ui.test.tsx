@@ -95,7 +95,7 @@ describe('the Settings top bar names where the back chevron goes', () => {
     expect(back(page).querySelector('.app-back-page')!.textContent).toBe('(page 1)');
   });
 
-  it('opened from an uploaded file: its own title and the page it was left on', () => {
+  it('opened from an imported file: its own title and the page it was left on', () => {
     setUploaded({ manifest: { title: 'My Long Uploaded Notes' } } as never);
     savePage('upload', 12);
     const page = html(createElement(SettingsPage, { done: '#/read/upload' }));

@@ -128,11 +128,11 @@ export async function openSaved(id: string): Promise<DocumentSource> {
   try {
     rec = await withStore('readonly', s => request(s.get(id)));
   } catch {
-    throw new Error('Saved files can’t be read on this device right now. Choose the file again on the Upload page.');
+    throw new Error('Saved files can’t be read on this device right now. Choose the file again on the Import page.');
   }
   const r = rec as SavedRecord | undefined;
   if (!validMeta(r) || !r.manifest || !Array.isArray(r.scrollMap) || !Array.isArray(r.subsectionIndex) || !Array.isArray(r.chunks)) {
-    throw new Error('That saved file is no longer on this device. Choose it again on the Upload page.');
+    throw new Error('That saved file is no longer on this device. Choose it again on the Import page.');
   }
   withStore('readwrite', s => request(s.put({ ...r, openedAt: Date.now() }))).catch(() => { /* ordering only */ });
   return { manifest: r.manifest, scrollMap: r.scrollMap, subsectionIndex: r.subsectionIndex, loadChunk: memoryLoader(r.chunks) };

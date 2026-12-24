@@ -124,8 +124,8 @@ describe('saved document storage', () => {
   });
 });
 
-describe('Upload page saves files', () => {
-  it('saves an uploaded file, lists it under Saved on this device, and opens it by its saved link', async () => {
+describe('Import page saves files', () => {
+  it('saves an imported file, lists it under Saved on this device, and opens it by its saved link', async () => {
     const h = await mountApp('#/upload');
     expect(h.querySelector('.saved-list')).toBeNull();
     await uploadFile(h, md('notes.md'));
@@ -163,7 +163,7 @@ describe('Upload page saves files', () => {
     expect(h.querySelector('.summary a.btn')?.getAttribute('href')).toBe('#/read/upload');
   });
 
-  it('Remove deletes the file from the Upload list and from the Home dropdown', async () => {
+  it('Remove deletes the file from the Import list and from the Home dropdown', async () => {
     const h = await mountApp('#/upload');
     await uploadFile(h, md('notes.md'));
     await uploadFile(h, new File(['# Other\n\nText.'], 'other.md'));

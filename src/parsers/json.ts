@@ -21,7 +21,7 @@ export function validateNative(data: unknown): NativeDocument {
 
   const root = obj(data, 'the file');
   const missing = ['manifest', 'scrollMap', 'subsectionIndex', 'sections'].filter(k => root[k] === undefined);
-  if (missing.length) fail(`it has no ${missing.join(', ')}. A .json upload must be in the Advanced Scroll native schema (see the sample on the Upload page)`);
+  if (missing.length) fail(`it has no ${missing.join(', ')}. A .json import must be in the Advanced Scroll native schema (see the sample on the Import page)`);
   const m = obj(root.manifest, 'manifest');
   if (m.schemaVersion !== SCHEMA_VERSION) fail(`manifest.schemaVersion must be ${SCHEMA_VERSION}`);
   for (const k of ['id', 'title', 'source', 'license', 'pageLabeling']) str(m, k, 'manifest');

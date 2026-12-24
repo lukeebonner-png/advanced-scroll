@@ -7,7 +7,7 @@ export function UrlLimitsPage() {
       <TopBar title="Home" back="#/" backLabel="Back to Home" />
       <main className="wrap settings url-limits">
         <h1>Loading from a link</h1>
-        <p className="set-lede">Paste a link on the Upload page and your browser fetches the file directly, with no server in between.</p>
+        <p className="set-lede">Paste a link on the Import page and your browser fetches the file directly, with no server in between.</p>
 
         <section>
           <h2>Opening documents straight from a link</h2>
@@ -22,12 +22,12 @@ export function UrlLimitsPage() {
 
         <section>
           <h2>Web page links open one page, not the live site</h2>
-          <p>When a link to a regular web page loads, only that one page’s text and headings are read into the reader, just as if you had uploaded an HTML file. The page’s menus and scripts aren’t run, and linked pages aren’t pulled in, so you move through it with Advanced Scroll rather than clicking around the website.</p>
+          <p>When a link to a regular web page loads, only that one page’s text and headings are read into the reader, just as if you had imported an HTML file. The page’s menus and scripts aren’t run, and linked pages aren’t pulled in, so you move through it with Advanced Scroll rather than clicking around the website.</p>
         </section>
 
         <section>
           <h2>If a link is blocked</h2>
-          <p>Download or save the file to your device, then choose it on the <a href="#/upload">Upload page</a>. Either way, everything stays on your device.</p>
+          <p>Download or save the file to your device, then choose it on the <a href="#/upload">Import page</a>. Either way, everything stays on your device.</p>
         </section>
 
         <section>

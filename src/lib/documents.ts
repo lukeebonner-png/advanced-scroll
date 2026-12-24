@@ -31,7 +31,7 @@ export function openDocument(id: string): Promise<DocumentSource> {
   let p = cache.get(id);
   if (!p) {
     p = isSavedId(id) ? openSaved(id.slice(SAVED_PREFIX.length)) : id === 'upload'
-      ? uploaded ? Promise.resolve(uploaded) : Promise.reject(new Error('That file is no longer in memory. Uploads are never stored; choose it again.'))
+      ? uploaded ? Promise.resolve(uploaded) : Promise.reject(new Error('That file is no longer in memory. Imports are never stored; choose it again.'))
       : fetchSource(id);
     cache.set(id, p);
     p.catch(() => cache.delete(id));
