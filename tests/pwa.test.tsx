@@ -15,9 +15,9 @@ const html = (el: React.ReactElement) => { const d = document.createElement('div
 
 describe('the web app manifest', () => {
   const m = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
-  it('names Advanced Scroll and opens standalone from the app folder', () => {
+  it('names Advanced Scroll, uses Scroll as the home screen label, and opens standalone from the app folder', () => {
     expect(m.name).toBe('Advanced Scroll');
-    expect(m.short_name).toBe('Advanced Scroll');
+    expect(m.short_name).toBe('Scroll');
     expect(m.description).toBe('Variable-speed scroll bar and magnifying fuzz box for very long documents.');
     expect([m.start_url, m.scope, m.display]).toEqual(['./', './', 'standalone']);
     expect([m.background_color, m.theme_color]).toEqual(['#fbf9f4', '#fbf9f4']);
@@ -32,6 +32,7 @@ describe('the web app manifest', () => {
     expect(index).toContain('<link rel="manifest" href="./manifest.webmanifest" />');
     expect(index).toContain('rel="apple-touch-icon"');
     expect(index).toContain('apple-mobile-web-app-capable');
+    expect(index).toContain('<meta name="apple-mobile-web-app-title" content="Scroll" />');
     expect(index).toContain('%231f5f8b');
     expect(index).not.toContain('%238a1c2c');
   });

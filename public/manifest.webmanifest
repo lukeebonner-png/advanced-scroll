@@ -1,6 +1,6 @@
 {
   "name": "Advanced Scroll",
-  "short_name": "Advanced Scroll",
+  "short_name": "Scroll",
   "description": "Variable-speed scroll bar and magnifying fuzz box for very long documents.",
   "start_url": "./",
   "scope": "./",
