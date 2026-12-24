@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DEFAULT_PREVIEW, PREVIEWS, previewLabel } from '../lib/documents';
 import { useStandalone } from '../lib/install';
+import { ShareButton } from './ShareButton';
 
 export function Landing() {
   const [doc, setDoc] = useState<string>(DEFAULT_PREVIEW);
@@ -26,8 +27,9 @@ export function Landing() {
       <section className="trio">
         <div><h2>Scroll bar fuzz box</h2><p>One handle spans every page. Hold it and the document’s divisions appear beside it.</p></div>
         <div><h2>Magnifying fuzz box</h2><p>Headings and excerpts near your place, each with its page. A finger on it moves the document.</p></div>
-        <div><h2>No models, no server</h2><p>Indexes come from the document’s own structure by fixed rules. Your files never leave your browser.</p></div>
+        <div><h2>No models, no server, open source</h2><p>Indexes come from the document’s own structure by fixed rules. Your files never leave your browser. No AI is used. Code available on GitHub.</p></div>
       </section>
+      <ShareButton />
       <p className="license-line"><a href="#/license">MIT License · Copyright © 2026 Luke Bonner</a></p>
     </main>
   );
