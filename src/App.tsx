@@ -5,6 +5,7 @@ import { ReaderPage } from './ui/ReaderPage';
 import { SettingsPage } from './ui/SettingsPage';
 import { UploadPage } from './ui/UploadPage';
 import { InstallPage } from './ui/InstallPage';
+import { LicensePage } from './ui/LicensePage';
 
 export function App() {
   const [hash, setHash] = useState(location.hash);
@@ -27,5 +28,6 @@ export function App() {
   if (page === 'upload') return <UploadPage />;
   if (page === 'settings') return <SettingsPage done={opened.current} />;
   if (page === 'install') return <InstallPage />;
+  if (page === 'license') return <LicensePage />;
   return <Landing />;
 }

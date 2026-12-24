@@ -89,6 +89,10 @@ h1 { font-weight: 500; line-height: 1.15; }
 .trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.25rem 2rem; text-align: left; }
 .trio h2 { margin: 0; font-family: var(--book); font-weight: 500; font-size: 1.2rem; color: var(--ink); }
 .trio p { margin: 3px 0 0; font-size: .85rem; color: var(--ink-2); }
+.license-line { margin: 2.2rem 0 0; font-family: var(--app-font); font-size: .9rem; font-weight: 500; font-variant-numeric: lining-nums; }
+.license-line a { display: inline-block; min-height: 44px; padding: 8px 4px; color: var(--app); text-decoration: underline; text-underline-offset: 3px; }
+.license-text p { margin: 0 0 .9rem; }
+.license a { color: var(--app); }
 
 /* ---------- settings: app chrome, never book type ---------- */
 .settings { color: var(--ink); font-size: .95rem; line-height: 1.45; }
@@ -197,3 +201,4 @@ html.book-bar-hidden .book-scroll .pg-n { display: none; }
   .pgnow { min-width: 0; }
   .menu-btn { width: 32px; }
 }
+.set-end .link:disabled { color: var(--ink-2); text-decoration: none; opacity: .6; cursor: default; }

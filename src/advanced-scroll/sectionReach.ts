@@ -1,6 +1,7 @@
 /** How the Whole Book brings a section onto the page when the scroll bar points at it, and how a
  *  section's text is put on the page without a long frame. Everything here is arithmetic on counts and
  *  costs, so the same rules hold for any section anywhere in the book. */
+import type { ScrubTarget } from './pageScrub';
 
 /** A section this many places beyond what is loaded is always added to the end (or start) of the
  *  loaded window, so the book keeps its place and keeps moving. */
@@ -11,8 +12,8 @@ export const NEAR_SECTIONS = 2;
  *  thumb has leapt, and the book leaps with it. */
 export const BRIDGE_SECTIONS = 8;
 export const BRIDGE_COST = 12000;
-/** A held thumb has to rest on a section this long before the book replaces its window for it, so a
- *  thumb sweeping past sections does not replace the window once for each. */
+/** How long a held thumb's jump waits before the book replaces its window, so a thumb sweeping past
+ *  sections does not replace the window once for each. It then goes where the thumb points by then. */
 export const REPLACE_DWELL_MS = 120;
 
 export type Reach = 'have' | 'load' | 'extend-down' | 'extend-up' | 'replace';
@@ -103,10 +104,10 @@ export function prefetchPlan(costs: readonly number[], lo: number, hi: number, h
 
 /** What the scroll bar can ask a jump to do. */
 export interface JumpOpts {
-  /** The thumb is held. A window that would be replaced waits for the thumb to rest (REPLACE_DWELL_MS). */
+  /** The thumb is held. A window that would be replaced waits REPLACE_DWELL_MS first. */
   held?: boolean;
   /** The book is gliding toward the thumb by itself: bring the section on, but do not scroll to it. */
   glide?: boolean;
-  /** False once the thumb has moved on to another section. */
-  stillWanted?: () => boolean;
+  /** Where the thumb points now. A jump that waited goes there, not to where the thumb was when it set off. */
+  latest?: () => ScrubTarget;
 }

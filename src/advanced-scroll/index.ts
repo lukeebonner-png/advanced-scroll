@@ -9,3 +9,10 @@ export { refreshReadingMarks } from './readingMarks';
 export { BOOK_SCROLL_ID, bookScrollEl, pageScrollTo, pageScrollTopFor, pageScrollY } from './pageScroll';
 export { BRIDGE_COST, prefetchPlan, reachPlan, REPLACE_DWELL_MS, sliceBy, slicesWithin, STREAM_MIN, STREAM_SLICE, type JumpOpts, type Reach } from './sectionReach';
 export { streamQueue } from './streamQueue';
+export { GATE, gateStep, type GateConfig, type GateResult, type GateSample, type GateState } from './scrollGate';
+export {
+  clampSensitivity, FADE_MAX, FADE_MIN, gateForSensitivity, isScrollingDefault, parseScrollingSettings, readScrollingSettings,
+  SCROLLING_DEFAULTS, secondsLabel, SENSITIVITY_DEFAULT, SENSITIVITY_MAX, SENSITIVITY_MIN, SENSITIVITY_ON_SPEED, SENSITIVITY_WORDS,
+  sensitivityLabel, type ScrollingSettings,
+} from './scrollSettings';
+export { ResetSetting, SCROLLING_LABELS, ScrollingSettingsControls, SettingHead, type ScrollingKey, type ScrollingLabels } from './ScrollingSettings';

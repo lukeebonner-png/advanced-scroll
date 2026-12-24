@@ -28,6 +28,7 @@ export function Landing() {
         <div><h2>Magnifying fuzz box</h2><p>Headings and excerpts near your place, each with its page. A finger on it moves the document.</p></div>
         <div><h2>No models, no server</h2><p>Indexes come from the document’s own structure by fixed rules. Your files never leave your browser.</p></div>
       </section>
+      <p className="license-line"><a href="#/license">MIT License · Copyright © 2026 Luke Bonner</a></p>
     </main>
   );
 }

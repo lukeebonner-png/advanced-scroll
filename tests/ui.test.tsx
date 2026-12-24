@@ -11,13 +11,14 @@ import { TopBar } from '../src/ui/TopBar';
 import { DEFAULTS, FADE_MAX, FADE_MIN, readSettings, secondsLabel, TEXT_PX } from '../src/lib/settings';
 import { Landing } from '../src/ui/Landing';
 import { SettingsPage } from '../src/ui/SettingsPage';
+import { readFileSync } from 'node:fs';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const html = (el: React.ReactElement) => { const d = document.createElement('div'); d.innerHTML = renderToStaticMarkup(el); return d; };
 
 describe('settings defaults', () => {
   it('matches the device for text and appearance, and fades after 2 seconds', () => {
-    expect(DEFAULTS).toEqual({ magnifier: true, scrollbar: true, textSize: 'device', appearance: 'device', fadeSec: 2 });
+    expect(DEFAULTS).toEqual({ magnifier: true, scrollbar: true, fastAutoShow: true, sensitivity: 3, textSize: 'device', appearance: 'device', fadeSec: 2 });
     expect(TEXT_PX).toEqual([17, 19, 25, 33, 40]);
   });
   it('takes a fade of 1 to 8 whole seconds only', () => {
@@ -40,17 +41,18 @@ describe('the Settings page', () => {
     expect([...page.querySelectorAll('.set-text-steps label')].map(l => l.textContent)).toEqual(['1', '2', '3', '4', '5']);
   });
   it('has a 1–8 second slider and no dropdown', () => {
-    const r = page.querySelector('input[type=range]')!;
+    const r = [...page.querySelectorAll('input[type=range]')].find(i => i.closest('.set-field')!.querySelector('.set-label')!.textContent === 'Magnifier fade')!;
     expect([r.getAttribute('min'), r.getAttribute('max'), r.getAttribute('step')]).toEqual(['1', '8', '1']);
     expect(page.querySelector('select')).toBeNull();
   });
-  it('has no buttons in the body, only Reset to defaults at the end', () => {
+  it('has no navigation in the body, and Reset all to defaults at the end', () => {
     expect(page.querySelector('nav')).toBeNull();
     expect(page.querySelector('.set-nav')).toBeNull();
     expect(page.querySelector('.settings a')).toBeNull();
     expect(page.textContent).not.toContain('Back to reading');
     expect(page.textContent).not.toContain('Done');
-    expect(page.querySelector('button.link')!.textContent).toBe('Reset to defaults');
+    expect(page.querySelector('.set-end button')!.textContent).toBe('Reset all to defaults');
+    expect(page.querySelectorAll('.settings a')).toHaveLength(0);
   });
 });
 
@@ -145,5 +147,24 @@ describe('Preview opens the full-screen reader', () => {
     expect(el.querySelector('.landing')).toBeNull();
     expect(el.querySelector('footer')).toBeNull();
     expect(el.querySelector('.appbar')).not.toBeNull();
+  });
+});
+
+describe('the license', () => {
+  let root: ReturnType<typeof createRoot> | undefined;
+  afterEach(() => { act(() => root?.unmount()); location.hash = ''; });
+  const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+  it('is linked at the bottom of Home and shows the LICENSE file in full', async () => {
+    const at = document.createElement('div');
+    root = createRoot(at);
+    act(() => root!.render(createElement(App)));
+    const link = at.querySelector<HTMLAnchorElement>('.landing > .license-line:last-child a')!;
+    expect(link.textContent).toBe('MIT License · Copyright © 2026 Luke Bonner');
+    expect(link.getAttribute('href')).toBe('#/license');
+    await act(async () => { location.hash = '#/license'; await new Promise(r => setTimeout(r, 20)); });
+    const paragraphs = [...at.querySelectorAll('.license-text p')].map(p => p.textContent).join(' ');
+    expect(flat(paragraphs)).toBe(flat(readFileSync('LICENSE', 'utf8')));
+    expect(at.querySelector('a[href="https://github.com/lukeebonner-png/advanced-scroll/blob/main/LICENSE"]')).not.toBeNull();
   });
 });

@@ -1,41 +1,37 @@
-/** Settings, kept on this device only. */
+/** Settings, kept on this device only. The Scrolling part of them is the shared twin model
+ *  (src/advanced-scroll/scrollSettings.ts); this file adds the host's own text size and appearance. */
 import { useSyncExternalStore } from 'react';
+import { readScrollingSettings, SCROLLING_DEFAULTS, type ScrollingSettings } from '../advanced-scroll/scrollSettings';
 
 export type TextSize = 'device' | 1 | 2 | 3 | 4 | 5;
 export type Appearance = 'device' | 'light' | 'dark';
 
-export interface Settings {
-  magnifier: boolean;
-  scrollbar: boolean;
+export interface Settings extends ScrollingSettings {
   textSize: TextSize;
   appearance: Appearance;
-  /** seconds the magnifier stays up once you stop */
-  fadeSec: number;
 }
 
-export const DEFAULTS: Settings = { magnifier: true, scrollbar: true, textSize: 'device', appearance: 'device', fadeSec: 2 };
-/** v2: text size now starts at Match device, so choices saved by the first version are not carried over. */
+export { FADE_MIN, FADE_MAX, secondsLabel } from '../advanced-scroll/scrollSettings';
+
+export const DEFAULTS: Settings = { ...SCROLLING_DEFAULTS, textSize: 'device', appearance: 'device' };
+/** v2: text size now starts at Match device, so choices saved by the first version are not carried over.
+ *  Settings saved before fastAutoShow and sensitivity existed keep the same key; the missing fields read as their defaults. */
 export const KEY = 'advanced-scroll:settings:v2';
 /** Sizes 1–5, as in Common Prayer. */
 export const TEXT_PX = [17, 19, 25, 33, 40] as const;
-export const FADE_MIN = 1, FADE_MAX = 8;
 
 export function readSettings(raw: string | null): Settings {
   try {
     const v = JSON.parse(raw ?? '{}') as Partial<Settings>;
     return {
-      magnifier: typeof v.magnifier === 'boolean' ? v.magnifier : DEFAULTS.magnifier,
-      scrollbar: typeof v.scrollbar === 'boolean' ? v.scrollbar : DEFAULTS.scrollbar,
+      ...readScrollingSettings(v),
       textSize: v.textSize === 'device' || (typeof v.textSize === 'number' && [1, 2, 3, 4, 5].includes(v.textSize)) ? v.textSize : DEFAULTS.textSize,
       appearance: v.appearance === 'light' || v.appearance === 'dark' ? v.appearance : 'device',
-      fadeSec: typeof v.fadeSec === 'number' && Number.isInteger(v.fadeSec) && v.fadeSec >= FADE_MIN && v.fadeSec <= FADE_MAX ? v.fadeSec : DEFAULTS.fadeSec,
     };
   } catch {
-    return DEFAULTS;
+    return { ...DEFAULTS };
   }
 }
-
-export const secondsLabel = (n: number) => `${n} second${n === 1 ? '' : 's'}`;
 
 const storage = () => { try { return window.localStorage; } catch { return null; } };
 let current: Settings | null = null;

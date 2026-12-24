@@ -1,0 +1,24 @@
+/* Shared Scrolling settings: per-setting resets and the magnifier's sub-controls. Uses the host's
+   settings tokens (--app, --ink-2, --rule). Import after the host's stylesheet. */
+.set-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; margin: 0 0 .7rem; }
+.set-head h2 { margin: 0; }
+.link.set-reset { flex: 0 1 auto; max-width: 100%; min-height: 32px; padding: 0; font-size: .78rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.link.set-reset:disabled { color: var(--ink-2); text-decoration: none; opacity: .55; cursor: default; }
+.set-ctl { position: relative; }
+.set-row.set-ctl { flex-wrap: wrap; row-gap: 0; }
+.set-row.set-ctl > .set-reset { order: 3; flex-basis: 100%; align-self: flex-start; margin: -.1rem 0 .1rem; text-align: left; }
+.set-row.set-ctl > .set-row-text { cursor: pointer; }
+.set-row.set-ctl.is-off > .set-row-text { cursor: default; }
+.set-range-head { flex-wrap: wrap; row-gap: 0; }
+.set-range-head > .set-label { min-width: 0; }
+.set-range-head > output { margin-left: auto; }
+.set-range-head > .set-reset { margin-left: .25rem; white-space: nowrap; }
+.set-head > .set-reset { white-space: nowrap; }
+.link.set-reset { white-space: nowrap; }
+.set-sub { margin: .1rem 0 .2rem .1rem; padding-left: .85rem; border-left: 2px solid color-mix(in srgb, var(--rule) 70%, transparent); }
+.set-sub .set-needs-note { margin: .35rem 0 0; }
+.set-needs { font-style: italic; }
+.set-ctl.is-off .set-label, .set-ctl.is-off .set-hint, .set-ctl.is-off output, .set-ctl.is-off .set-ends { opacity: .55; }
+.set-ctl.is-off input { opacity: .5; cursor: default; }
+.set-ends { display: flex; justify-content: space-between; color: var(--ink-2); font-size: .75rem; margin-top: -.35rem; }
+.set-field + .set-sub, .set-sub + .set-field, .set-row + .set-sub { border-top: 0; }

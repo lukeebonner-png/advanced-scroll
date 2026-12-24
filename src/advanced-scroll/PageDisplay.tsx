@@ -20,7 +20,8 @@ import { bookScrollEl, pageScrollY } from './pageScroll';
 import { onReadingMarks, readingLine, readingSpine } from './readingMarks';
 import type { JumpOpts } from './sectionReach';
 import { streamQueue } from './streamQueue';
-import { gateStep, GATE, type GateState } from './scrollGate';
+import { createThumbChase } from './thumbChase';
+import { gateStep, GATE, type GateConfig, type GateState } from './scrollGate';
 import { buildRail, partAt, placeTitles, thumbClearance } from './pageRail';
 import { buildRibbon, ribbonFromStrips, layoutRibbon, loupeCentre, setRibbonPlaces, ribbonFocus, ribbonHere, ribbonOrdinal } from './pageLoupe';
 import { followAt, followSmooth, GLIDE_MS, glideToward } from './glide';
@@ -40,7 +41,7 @@ const NO_OUTLINE: BookOutline = {};
  *  and place on the bar; only each title's own edge, top corner to bottom corner, varies. */
 const THUMB_PAD = { radius: 64, reach: 46 };
 
-export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLINE, onJump, bar = true, magnify = true, map = magnify, idleMs = PAGE_DISPLAY_IDLE_MS, headTitles = titles, formatPage }: {
+export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLINE, onJump, bar = true, magnify = true, map = magnify, idleMs = PAGE_DISPLAY_IDLE_MS, headTitles = titles, formatPage, fastAutoShow = true, gateConfig = GATE }: {
   titles: Record<string, string>;
   /** Where the reader is (the printed page and its contents entry). */
   reading: PlaceFeed;
@@ -64,11 +65,22 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
   headTitles?: Record<string, string>;
   /** How a page is written in the magnifier, when the printed label is not the page's number. */
   formatPage?: (page: string) => string;
+  /** Fast manual scrolling (and a keyboard page jump) brings the display up by itself. Off, only holding
+   *  the handle or the magnifier does, and fast scrolling leaves the page alone. Default on. */
+  fastAutoShow?: boolean;
+  /** The fast-scroll trigger. Defaults to GATE, today's thresholds. */
+  gateConfig?: GateConfig;
 }) {
   const written = useRef(formatPage);
   written.current = formatPage;
   const idle = useRef(idleMs);
   idle.current = idleMs;
+  const autoShow = useRef(fastAutoShow);
+  autoShow.current = fastAutoShow;
+  const gateCfg = useRef(gateConfig);
+  gateCfg.current = gateConfig;
+  const magnifyRef = useRef(magnify);
+  magnifyRef.current = magnify;
   const { page, section } = usePlace(reading);
   const root = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -90,6 +102,8 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
   /** Where the edge titles sit, set only when the part, the rail or a size changes. */
   const mapAim = useRef({ tops: [] as number[], heights: [] as number[], els: [] as HTMLElement[], blue: null as [number, number] | null, fuzzW: 0 });
   const live = useRef({ model, onJump }); live.current = { model, onJump };
+  /** Where the dragged thumb (or magnifier list) points now. */
+  const aimed = useRef<ScrubTarget | null>(null);
   const trackPx = useRef(0);
   const dragging = useRef(false);
   const landing = useRef(false);
@@ -270,11 +284,14 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
     };
     const sample = (now: number, y: number) => {
       if (!gate) gate = { t: armT, y: armY, ema: 0, fastSince: null, fastY: null };
-      const r = gateStep(gate, { t: now, y, vh: window.innerHeight });
+      const r = gateStep(gate, { t: now, y, vh: window.innerHeight }, gateCfg.current);
       gate = r.state;
       const kbd = now - kbdAt < 1200; // a keyboard page jump counts as fast
       // The speed threshold only summons it. Once up, any move keeps it, and it goes only after a rest.
-      if (!shown) { if (r.fast || kbd) show(); } else hold();
+      // With auto-show off the fast scroll leaves the page alone, unless the magnifier is off anyway:
+      // then the scroll only brings up the scroll bar's map, which this setting does not govern.
+      const summon = autoShow.current || !magnifyRef.current;
+      if (!shown) { if ((r.fast || kbd) && summon) show(); } else if (summon) hold();
     };
     const dropGesture = () => {
       if (timer) clearTimeout(timer);
@@ -304,8 +321,8 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
       // needs to cover that distance, or the magnifier never sees the flick.
       const dist = Math.abs(end.y - start.y) / Math.max(1, window.innerHeight);
       const elapsed = Math.max(16, end.t - start.t, now - start.t);
-      const credited = dist >= GATE.minScreens
-        ? Math.max(elapsed, Math.min(400, dist / GATE.onSpeed * 1000))
+      const credited = dist >= gateCfg.current.minScreens
+        ? Math.max(elapsed, Math.min(400, dist / gateCfg.current.onSpeed * 1000))
         : elapsed;
       sample(start.t + credited, end.y);
     };
@@ -411,7 +428,8 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
     dragging.current = true;
     drag.current = { grab: e.clientY - top, y: e.clientY, startY: e.clientY, moved: false, target: null, raf: 0, id: e.pointerId };
     api.current.show();
-    chase.current.at = '';
+    chase.current!.reset();
+    aimed.current = null;
     root.current?.classList.add('is-drag');
     wakeTick.current();
   };
@@ -435,7 +453,8 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
     dragging.current = true;
     drag.current = { grab: 0, y: e.clientY, startY: e.clientY, moved: false, target: null, raf: 0, id: e.pointerId, box };
     api.current.show();
-    chase.current.at = '';
+    chase.current!.reset();
+    aimed.current = null;
     root.current?.classList.add('is-box');
     wakeTick.current();
   };
@@ -466,6 +485,7 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
     if (!d.moved && Math.abs(d.y - d.startY) < 3) return false;
     d.moved = true;
     d.target = targetAt(live.current.model, f);
+    aimed.current = d.target;
     if (d.target) streamQueue().focus(d.target.id);
     const marks = readingSpine();
     const model = live.current.model;
@@ -518,31 +538,15 @@ export function PageDisplay({ titles, reading, scrub, strips, outline = NO_OUTLI
   const stepDragRef = useRef(stepDrag);
   stepDragRef.current = stepDrag;
   // Like any scroll bar, the book follows the thumb while it is held: at most once a frame, one jump
-  // at a time, always to the latest page (a section not yet on the page loads first).
-  const chase = useRef<{ want: ScrubTarget | null; at: string; run: Promise<void> | null }>({ want: null, at: '', run: null });
-  const follow = (t: ScrubTarget) => {
-    const c = chase.current;
-    c.want = t;
-    if (!c.run) c.run = (async () => {
-      await Promise.resolve(); // start after c.run is set, so a pass with nothing new still clears it
-      try {
-        while (c.want) {
-          const next = c.want; c.want = null;
-          // One jump per section: once it is on the page the book's own glide carries the drag to the page.
-          const key = next.id;
-          if (key === c.at) continue;
-          c.at = key;
-          try {
-            // While the thumb is held, the book's own glide carries it to the page (no scroll to the
-            // section), and a window that would be replaced waits for the thumb to rest on the section.
-            const done = await live.current.onJump(next, { held: dragging.current, glide: bookWant.current != null, stillWanted: () => !c.want || c.want.id === next.id });
-            if (done === false) c.at = '';
-          } catch { c.at = ''; } // a failed load: the next move retries
-        }
-      } finally { c.run = null; }
-    })();
-    return c.run;
-  };
+  // at a time, always to the latest page (a section not yet on the page loads first; see thumbChase).
+  const chase = useRef<ReturnType<typeof createThumbChase> | null>(null);
+  chase.current ??= createThumbChase({
+    // While the thumb is held, the book's own glide carries it to the page (no scroll to the section).
+    jump: (target, opts) => live.current.onJump(target, opts),
+    latest: () => aimed.current,
+    state: () => ({ held: dragging.current, glide: bookWant.current != null }),
+  });
+  const follow = (t: ScrubTarget) => chase.current!.follow(t);
   const onUp = async (e: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || !dragging.current || d.id !== e.pointerId) return;

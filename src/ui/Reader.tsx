@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BOOK_SCROLL_ID, PageDisplay, pageScrollTo, pageScrollTopFor, pageScrollY, reachPlan, refreshReadingMarks,
-  REPLACE_DWELL_MS, usePlace, useReadingFeed, type JumpOpts, type PlaceFeed, type ScrubTarget,
+  REPLACE_DWELL_MS, usePlace, useReadingFeed, gateForSensitivity, type JumpOpts, type PlaceFeed, type ScrubTarget,
 } from '../advanced-scroll';
 import { pageLabelAt, type DocumentSource, type Section } from '../engine/schema';
 import { buildModel, unitAt } from '../lib/adapter';
@@ -129,13 +129,15 @@ export function Reader({ source, docId, menu }: { source: DocumentSource; docId:
   }, []);
 
   const jumpTo = useCallback(async ({ id, page }: ScrubTarget, opts: JumpOpts = {}): Promise<boolean> => {
-    const i = Number(id.slice(1));
+    let i = Number(id.slice(1));
     if (!(i >= 0 && i < n)) return true;
     const planNow = () => { const w = winRef.current; return w ? reachPlan(i, w.lo, w.hi, loaded(i), costs) : 'replace'; };
     let plan = planNow();
     if (plan === 'replace' && opts.held) {
       await new Promise<void>(r => setTimeout(r, REPLACE_DWELL_MS));
-      if (opts.stillWanted && !opts.stillWanted()) return false;
+      // Go where the thumb points now. Giving the jump up because it moved would starve a continuous drag.
+      ({ id, page } = opts.latest?.() ?? { id, page });
+      i = Number(id.slice(1));
       plan = planNow();
     }
     if (plan === 'have') { if (!opts.glide) land(id, Number(page)); return true; }
@@ -255,7 +257,7 @@ export function Reader({ source, docId, menu }: { source: DocumentSource; docId:
       </div>
       {display && (
         <PageDisplay titles={model.titles} headTitles={model.headings} reading={feed} scrub={units} outline={model.outline} onJump={jumpTo}
-          bar={settings.scrollbar} map={settings.scrollbar} magnify={settings.magnifier} idleMs={settings.fadeSec * 1000} formatPage={formatPage} />
+          bar={settings.scrollbar} map={settings.scrollbar} magnify={settings.magnifier} fastAutoShow={settings.fastAutoShow} gateConfig={gateForSensitivity(settings.sensitivity)} idleMs={settings.fadeSec * 1000} formatPage={formatPage} />
       )}
       {toc && <Contents entries={subsectionIndex} pos={Number(feed.get().page ?? 1) - 1} pageCount={pageCount} onClose={() => setToc(false)} onPick={p => { setToc(false); void goToPage(Math.min(pageCount, Math.floor(p) + 1)); }} />}
     </>
