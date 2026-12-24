@@ -260,5 +260,5 @@ html.book-bar-hidden .book-scroll .pg-n { display: none; }
 @media (prefers-reduced-motion: reduce) { .share-copied { transition: none; } }
 @media print { .share-foot { display: none; } }
 .share-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 100%; min-width: 0; }
-.github-link { min-width: 48px; padding-left: 0; padding-right: 0; text-decoration: none; }
+.share-btn.github-link.pill-outline { width: 48px; min-width: 48px; padding-left: 0; padding-right: 0; text-decoration: none; }
 .github-link svg { width: 1.625rem; height: 1.625rem; fill: currentColor; stroke: none; }

@@ -73,7 +73,7 @@ describe('Share button on the Home screen', () => {
     expect(foot.nextElementSibling?.classList.contains('license-line')).toBe(true);
     const css = readFileSync('src/styles.css', 'utf8');
     expect(css).toMatch(/\.share-row \{[^}]*justify-content: center; gap: 8px;/);
-    expect(css).toMatch(/\.github-link \{ min-width: 48px;/);
+    expect(css).toMatch(/\.share-btn\.github-link\.pill-outline \{ width: 48px;/);
   });
 
   it('is styled like Common Prayer: 48px outlined pill, ink-2, app color on hover/focus', () => {
