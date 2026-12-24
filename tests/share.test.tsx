@@ -159,7 +159,7 @@ describe('Home screen third feature block', () => {
     const trio = html(createElement(Landing)).querySelectorAll('.trio > div');
     const third = trio[trio.length - 1];
     expect(third.querySelector('h2')?.textContent).toBe('No models, no server, open source');
-    expect(third.querySelector('p')?.textContent).toBe('Indexes come from the document’s own structure by fixed rules. Your files never leave your browser. No AI is used. Code available on GitHub. Accepts PDF, EPUB, DOCX, TXT, MD, HTML, JSON, and URL (limits apply).');
+    expect(third.querySelector('p')?.textContent).toBe('Indexes come from the document’s own structure by fixed rules. Your files never leave your browser. No AI is used. Code available on GitHub for easy integration into your own projects. Accepts PDF, EPUB, DOCX, TXT, MD, HTML, JSON, and URL (limits apply).');
     const links = third.querySelectorAll('a');
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute('href')).toBe('#/url-limits');
