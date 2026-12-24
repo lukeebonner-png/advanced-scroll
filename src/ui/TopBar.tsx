@@ -7,11 +7,12 @@ export function BackIcon() {
   );
 }
 
-export function TopBar({ title, back, action }: { title: string; back: string; action?: React.ReactNode }) {
+/** `page`, when given, follows the title and never shrinks, so the title alone takes the ellipsis. */
+export function TopBar({ title, back, action, backLabel = 'Back', page }: { title: string; back: string; action?: React.ReactNode; backLabel?: string; page?: string }) {
   return (
     <header className="appbar">
       <div className="appbar-in">
-        <a className="app-back has-title" href={back} aria-label="Back"><BackIcon /><span className="grow">{title}</span></a>
+        <a className="app-back has-title" href={back} aria-label={backLabel}><BackIcon /><span className="grow">{title}</span>{page && <>{" "}<span className="app-back-page">{page}</span></>}</a>
         {action}
       </div>
     </header>

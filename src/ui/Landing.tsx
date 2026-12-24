@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { DEFAULT_PREVIEW, PREVIEWS, previewLabel } from '../lib/documents';
+import { useStandalone } from '../lib/install';
 
 export function Landing() {
   const [doc, setDoc] = useState<string>(DEFAULT_PREVIEW);
+  const installed = useStandalone();
   return (
     <main className="landing">
       <section className="hero">
@@ -19,11 +21,12 @@ export function Landing() {
       <p className="actions">
         <a className="btn" href="#/upload">Read your own file</a>
         <a className="btn" href="#/settings">Settings</a>
+        {!installed && <a className="btn" href="#/install">Install app</a>}
       </p>
       <section className="trio">
-        <div className="tile"><h2>Scroll bar fuzz box</h2><p>One handle spans every page. Hold it and the document’s divisions appear beside it.</p></div>
-        <div className="tile"><h2>Magnifying fuzz box</h2><p>Headings and excerpts near your place, each with its page. A finger on it moves the document.</p></div>
-        <div className="tile"><h2>No models, no server</h2><p>Indexes come from the document’s own structure by fixed rules. Your files never leave your browser.</p></div>
+        <div><h2>Scroll bar fuzz box</h2><p>One handle spans every page. Hold it and the document’s divisions appear beside it.</p></div>
+        <div><h2>Magnifying fuzz box</h2><p>Headings and excerpts near your place, each with its page. A finger on it moves the document.</p></div>
+        <div><h2>No models, no server</h2><p>Indexes come from the document’s own structure by fixed rules. Your files never leave your browser.</p></div>
       </section>
     </main>
   );

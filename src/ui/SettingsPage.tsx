@@ -1,5 +1,7 @@
 import { useId } from 'react';
 import { DEFAULTS, FADE_MAX, FADE_MIN, saveSettings, secondsLabel, useSettings, type Appearance, type TextSize } from '../lib/settings';
+import { getUploaded, PREVIEWS } from '../lib/documents';
+import { savedPage } from '../lib/place';
 import { TopBar } from './TopBar';
 
 const APPEARANCES: { id: Appearance; label: string }[] = [
@@ -37,13 +39,27 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint: strin
   );
 }
 
-/** `done` is the page Settings was opened from; `reading` is the last reading view. */
-export function SettingsPage({ done, reading }: { done: string; reading: string }) {
+/** Where the back chevron leads: Home, or the file (and its page) Settings was opened from. */
+function backTo(done: string): { title: string; page?: string; file: boolean } {
+  const [, route = '', id = ''] = done.split('/');
+  if (route !== 'read' || !id) return { title: route === 'upload' ? 'Your own file' : 'Home', file: false };
+  const docId = decodeURIComponent(id);
+  const title = docId === 'upload' ? getUploaded()?.manifest.title ?? 'Your file' : PREVIEWS.find(p => p.id === docId)?.short;
+  if (!title) return { title: 'Home', file: false };
+  return { title, page: `(page ${savedPage(docId).toLocaleString('en-US')})`, file: true };
+}
+
+/** `done` is the page Settings was opened from. */
+export function SettingsPage({ done }: { done: string }) {
   const s = useSettings();
   const size = (v: TextSize) => saveSettings({ textSize: v });
+  const from = backTo(done);
+  const label = from.page ? `${from.title} ${from.page}` : from.title;
+  const fromFile = from.file;
   return (
     <>
-      <TopBar title="Settings" back={done} action={<a className="btn set-done" href={done}>Done</a>} />
+      <TopBar title={from.title} page={from.page} back={done} backLabel={`Back to ${label}`}
+        action={fromFile ? <a className="btn set-home" href="#/">Home</a> : undefined} />
       <main className="wrap settings">
         <h1>Settings</h1>
         <p className="set-lede">Saved on this device.</p>
@@ -81,10 +97,6 @@ export function SettingsPage({ done, reading }: { done: string; reading: string 
         </section>
 
         <section className="set-end">
-          <div className="set-nav">
-            <a className="btn" href={reading}>Back to reading</a>
-            <a className="btn" href="#/">Home</a>
-          </div>
           <button type="button" className="link" onClick={() => saveSettings(DEFAULTS)}>Reset to defaults</button>
         </section>
       </main>

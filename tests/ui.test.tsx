@@ -5,7 +5,9 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
-import { DEFAULT_PREVIEW } from '../src/lib/documents';
+import { DEFAULT_PREVIEW, previewLabel, setUploaded } from '../src/lib/documents';
+import { savePage, savedPage } from '../src/lib/place';
+import { TopBar } from '../src/ui/TopBar';
 import { DEFAULTS, FADE_MAX, FADE_MIN, readSettings, secondsLabel, TEXT_PX } from '../src/lib/settings';
 import { Landing } from '../src/ui/Landing';
 import { SettingsPage } from '../src/ui/SettingsPage';
@@ -27,7 +29,7 @@ describe('settings defaults', () => {
 });
 
 describe('the Settings page', () => {
-  const page = html(createElement(SettingsPage, { done: '#/', reading: '#/read/kjv' }));
+  const page = html(createElement(SettingsPage, { done: '#/' }));
   it('says Appearance and Match device, with the hint', () => {
     expect(page.textContent).toContain('Appearance');
     expect(page.textContent).not.toMatch(/\bTheme\b|\bSystem\b/);
@@ -42,11 +44,74 @@ describe('the Settings page', () => {
     expect([r.getAttribute('min'), r.getAttribute('max'), r.getAttribute('step')]).toEqual(['1', '8', '1']);
     expect(page.querySelector('select')).toBeNull();
   });
-  it('keeps Back to reading and Home apart, with Done in the top bar', () => {
-    const links = [...page.querySelectorAll('.set-nav a')].map(a => [a.textContent, a.getAttribute('href')]);
-    expect(links).toEqual([['Back to reading', '#/read/kjv'], ['Home', '#/']]);
-    expect(page.querySelector('.appbar .set-done')!.textContent).toBe('Done');
+  it('has no buttons in the body, only Reset to defaults at the end', () => {
+    expect(page.querySelector('nav')).toBeNull();
+    expect(page.querySelector('.set-nav')).toBeNull();
+    expect(page.querySelector('.settings a')).toBeNull();
+    expect(page.textContent).not.toContain('Back to reading');
+    expect(page.textContent).not.toContain('Done');
     expect(page.querySelector('button.link')!.textContent).toBe('Reset to defaults');
+  });
+});
+
+describe('the Settings top bar names where the back chevron goes', () => {
+  afterEach(() => { sessionStorage.clear(); setUploaded(null as never); });
+  const back = (page: HTMLElement) => page.querySelector('.appbar .app-back')!;
+  const right = (page: HTMLElement) => [...page.querySelectorAll('.appbar-in > :not(.app-back)')];
+
+  it('opened from Home: < Home on the left, nothing on the right, no body buttons', () => {
+    const page = html(createElement(SettingsPage, { done: '#/' }));
+    expect(back(page).textContent).toBe('Home');
+    expect(back(page).getAttribute('href')).toBe('#/');
+    expect(back(page).getAttribute('aria-label')).toBe('Back to Home');
+    expect(right(page)).toHaveLength(0);
+    expect(page.querySelector('.set-done, .set-home')).toBeNull();
+    expect(page.querySelector('nav')).toBeNull();
+    expect(page.querySelector('.settings h1')!.textContent).toBe('Settings');
+  });
+
+  it('opened from a preview: < {title} (page N), with Home on the right and no body buttons', () => {
+    sessionStorage.setItem('advanced-scroll:place:usc-title-26', '3292');
+    const page = html(createElement(SettingsPage, { done: '#/read/usc-title-26' }));
+    expect(back(page).querySelector('.grow')!.textContent).toBe('U.S. Code Title 26');
+    expect(back(page).querySelector('.app-back-page')!.textContent).toBe('(page 3,292)');
+    expect(back(page).textContent).toBe('U.S. Code Title 26 (page 3,292)');
+    expect(back(page).getAttribute('href')).toBe('#/read/usc-title-26');
+    expect(back(page).getAttribute('aria-label')).toBe('Back to U.S. Code Title 26 (page 3,292)');
+    const r = right(page);
+    expect(r.map(e => [e.textContent, e.getAttribute('href')])).toEqual([['Home', '#/']]);
+    expect(r[0].classList.contains('set-home')).toBe(true);
+    expect(page.querySelector('.set-done')).toBeNull();
+    expect(page.textContent).not.toContain('Done');
+    expect(page.querySelector('nav')).toBeNull();
+    expect(page.textContent).not.toContain('Back to reading');
+  });
+
+  it('opened from a preview not yet read past page 1: (page 1)', () => {
+    const page = html(createElement(SettingsPage, { done: '#/read/kjv' }));
+    expect(back(page).querySelector('.grow')!.textContent).toBe('King James Bible');
+    expect(back(page).querySelector('.app-back-page')!.textContent).toBe('(page 1)');
+  });
+
+  it('opened from an uploaded file: its own title and the page it was left on', () => {
+    setUploaded({ manifest: { title: 'My Long Uploaded Notes' } } as never);
+    savePage('upload', 12);
+    const page = html(createElement(SettingsPage, { done: '#/read/upload' }));
+    expect(back(page).querySelector('.grow')!.textContent).toBe('My Long Uploaded Notes');
+    expect(back(page).querySelector('.app-back-page')!.textContent).toBe('(page 12)');
+    expect(back(page).getAttribute('href')).toBe('#/read/upload');
+    expect(back(page).getAttribute('aria-label')).toBe('Back to My Long Uploaded Notes (page 12)');
+    expect(right(page).map(e => [e.textContent, e.getAttribute('href')])).toEqual([['Home', '#/']]);
+    expect(page.querySelector('nav')).toBeNull();
+    // Choosing a new file starts it again at page 1.
+    setUploaded({ manifest: { title: 'Another File' } } as never);
+    expect(savedPage('upload')).toBe(1);
+  });
+
+  it('the other top bars keep their plain Back label', () => {
+    const page = html(createElement(TopBar, { title: 'Your own file', back: '#/' }));
+    expect(back(page).getAttribute('aria-label')).toBe('Back');
+    expect(back(page).querySelector('.app-back-page')).toBeNull();
   });
 });
 
@@ -54,12 +119,16 @@ describe('the preview chooser', () => {
   const page = html(createElement(Landing));
   it('is one dropdown, longest first, and one Preview button', () => {
     expect([...page.querySelectorAll('option')].map(o => o.textContent)).toEqual([
-      'U.S. Code Title 26 (4,213 pp)', 'Title 26, Subtitle A (2,540 pp)', 'King James Bible (1,704 pp)', 'American Standard Version (1,436 pp)', 'Federalist Papers (550 pp)',
+      'U.S. Code Title 26 (4,213 pages)', 'Title 26, Subtitle A (2,540 pages)', 'King James Bible (1,704 pages)', 'American Standard Version (1,436 pages)', 'Federalist Papers (550 pages)',
     ]);
     expect(page.querySelectorAll('select')).toHaveLength(1);
     expect([...page.querySelectorAll('button')].map(b => b.textContent)).toEqual(['Preview']);
     expect(page.querySelector('[role=tab]')).toBeNull();
     expect(DEFAULT_PREVIEW).toBe('usc-title-26');
+  });
+  it('counts pages in words, singular for one', () => {
+    expect(previewLabel({ short: 'One', pages: 1 })).toBe('One (1 page)');
+    expect(previewLabel({ short: 'Two', pages: 2 })).toBe('Two (2 pages)');
   });
 });
 

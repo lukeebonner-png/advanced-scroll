@@ -1,5 +1,6 @@
 /** The shipped previews, and the one document parsed in this tab. */
 import type { DocumentSource } from '../engine/schema';
+import { clearPage } from './place';
 import { fetchSource } from '../engine/source';
 
 /** Page counts as each preview's manifest gives them (tests/previews.test.ts holds the two together). */
@@ -14,10 +15,10 @@ const SHIPPED = [
 /** Longest first; the first is the one offered. */
 export const PREVIEWS = [...SHIPPED].sort((a, b) => b.pages - a.pages);
 export const DEFAULT_PREVIEW = PREVIEWS[0].id;
-export const previewLabel = (p: { short: string; pages: number }) => `${p.short} (${p.pages.toLocaleString('en-US')} pp)`;
+export const previewLabel = (p: { short: string; pages: number }) => `${p.short} (${p.pages.toLocaleString('en-US')} ${p.pages === 1 ? 'page' : 'pages'})`;
 
 let uploaded: DocumentSource | null = null;
-export const setUploaded = (s: DocumentSource) => { uploaded = s; cache.delete('upload'); };
+export const setUploaded = (s: DocumentSource) => { uploaded = s; cache.delete('upload'); clearPage('upload'); };
 export const getUploaded = () => uploaded;
 
 const cache = new Map<string, Promise<DocumentSource>>();
