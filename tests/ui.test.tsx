@@ -121,12 +121,12 @@ describe('the preview chooser', () => {
   const page = html(createElement(Landing));
   it('is one dropdown, longest first, and one Preview button', () => {
     expect([...page.querySelectorAll('option')].map(o => o.textContent)).toEqual([
-      'U.S. Code Title 26 (4,213 pages)', 'Title 26, Subtitle A (2,540 pages)', 'King James Bible (1,704 pages)', 'American Standard Version (1,436 pages)', 'Federalist Papers (550 pages)',
+      'Title 26 CFR (18,280 pages)', 'U.S. Code Title 26 (4,213 pages)', 'Title 26, Subtitle A (2,540 pages)', 'King James Bible (1,704 pages)', 'American Standard Version (1,436 pages)', 'Federalist Papers (550 pages)',
     ]);
     expect(page.querySelectorAll('select')).toHaveLength(1);
     expect([...page.querySelectorAll('button')].map(b => b.textContent)).toEqual(['Preview', 'Share']);
     expect(page.querySelector('[role=tab]')).toBeNull();
-    expect(DEFAULT_PREVIEW).toBe('usc-title-26');
+    expect(DEFAULT_PREVIEW).toBe('cfr-title-26');
   });
   it('counts pages in words, singular for one', () => {
     expect(previewLabel({ short: 'One', pages: 1 })).toBe('One (1 page)');
@@ -143,7 +143,7 @@ describe('Preview opens the full-screen reader', () => {
     globalThis.fetch = () => new Promise<Response>(() => {});
     await act(async () => { root = createRoot(el); root.render(createElement(App)); });
     await act(async () => { el.querySelector('form')!.requestSubmit(); await new Promise(r => setTimeout(r, 20)); });
-    expect(location.hash).toBe('#/read/usc-title-26');
+    expect(location.hash).toBe('#/read/cfr-title-26');
     expect(el.querySelector('.landing')).toBeNull();
     expect(el.querySelector('footer')).toBeNull();
     expect(el.querySelector('.appbar')).not.toBeNull();

@@ -1,4 +1,4 @@
-/** The shipped previews, as scripts/parse_docs.py wrote them. */
+/** The shipped previews, as scripts/parse_docs.py and scripts/build_cfr26.py wrote them. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Chunk, ScrollEntry, SubsectionEntry } from '../src/engine/schema';
@@ -7,7 +7,7 @@ import { validateNative } from '../src/parsers/json';
 
 const read = <T>(path: string) => JSON.parse(readFileSync(`public/previews/${path}`, 'utf8')) as T;
 
-describe.each([['kjv', 1704], ['asv', 1436], ['federalist', 550], ['usc-title-26', 4213], ['usc-title-26-subtitle-a', 2540]] as const)('%s', (id, pages) => {
+describe.each([['kjv', 1704], ['asv', 1436], ['federalist', 550], ['cfr-title-26', 18280], ['usc-title-26', 4213], ['usc-title-26-subtitle-a', 2540]] as const)('%s', (id, pages) => {
   it('is a valid document with a page on every entry', () => {
     const manifest = read<{ pageCount: number; sectionCount: number; entryCount: number; chunks: { id: string; path: string }[] }>(`${id}/manifest.json`);
     const scrollMap = read<ScrollEntry[]>(`${id}/scroll-map.json`);
@@ -23,5 +23,5 @@ describe.each([['kjv', 1704], ['asv', 1436], ['federalist', 550], ['usc-title-26
 
 it('lists the previews longest first, with the manifests’ page counts', () => {
   for (const p of PREVIEWS) expect(read<{ pageCount: number }>(`${p.id}/manifest.json`).pageCount).toBe(p.pages);
-  expect(PREVIEWS.map(p => p.pages)).toEqual([4213, 2540, 1704, 1436, 550]);
+  expect(PREVIEWS.map(p => p.pages)).toEqual([18280, 4213, 2540, 1704, 1436, 550]);
 });

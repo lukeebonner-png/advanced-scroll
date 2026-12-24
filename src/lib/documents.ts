@@ -6,6 +6,7 @@ import { isSavedId, openSaved, SAVED_PREFIX } from './saved';
 
 /** Page counts as each preview's manifest gives them (tests/previews.test.ts holds the two together). */
 const SHIPPED = [
+  { id: 'cfr-title-26', short: 'Title 26 CFR', pages: 18280 },
   { id: 'federalist', short: 'Federalist Papers', pages: 550 },
   { id: 'kjv', short: 'King James Bible', pages: 1704 },
   { id: 'asv', short: 'American Standard Version', pages: 1436 },
