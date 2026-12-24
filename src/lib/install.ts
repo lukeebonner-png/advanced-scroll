@@ -52,6 +52,6 @@ export type Platform = 'ios' | 'android-chrome' | 'android-other' | 'desktop';
 export function detectPlatform(ua: string = navigator.userAgent, touchPoints: number = navigator.maxTouchPoints ?? 0): Platform {
   const iPadOS = /Macintosh/.test(ua) && touchPoints > 1;
   if (/iPhone|iPad|iPod/.test(ua) || iPadOS) return 'ios';
-  if (/Android/.test(ua)) return /Chrome\//.test(ua) && !/SamsungBrowser|Firefox|EdgA|OPR/.test(ua) ? 'android-chrome' : 'android-other';
+  if (/Android/.test(ua)) return /Chrome\//.test(ua) && !/SamsungBrowser|Firefox|EdgA|OPR|DuckDuckGo/.test(ua) ? 'android-chrome' : 'android-other';
   return 'desktop';
 }

@@ -202,3 +202,43 @@ html.book-bar-hidden .book-scroll .pg-n { display: none; }
   .menu-btn { width: 32px; }
 }
 .set-end .link:disabled { color: var(--ink-2); text-decoration: none; opacity: .6; cursor: default; }
+
+/* ---------- install: screenshot-led directions ---------- */
+.install-welcome { margin: -.2rem 0 .8rem; color: var(--ink-2); font-size: .9rem; }
+.install-intro { margin: .2rem 0 .6rem; color: var(--ink-2); font-size: .9rem; }
+.install-steps { list-style: none; margin: .2rem 0 .6rem; padding: 0; counter-reset: istep; }
+.install-steps > li { counter-increment: istep; margin: 0 0 1.3rem; }
+.install-step-text { display: flex; gap: .6rem; margin: 0; }
+.install-step-text::before { content: counter(istep); flex: 0 0 auto; width: 1.55rem; height: 1.55rem; margin-top: .05rem; border-radius: 50%; background: var(--app-soft); color: var(--app); font-size: .8rem; font-weight: 700; line-height: 1.55rem; text-align: center; }
+.install-step-body { flex: 1 1 0; min-width: 0; }
+.install-cases { flex: 1 1 auto; margin: .45rem 0 0; padding-left: 1.1rem; }
+.install-cases li { margin: .35rem 0; }
+.install-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .8rem 1rem; margin: .65rem 0 0 2.15rem; }
+.install-pic { margin: 0; min-width: 0; }
+.install-pic svg.iv { display: block; width: 100%; max-width: 21rem; height: auto; }
+.install-pic figcaption { margin-top: .25rem; color: var(--ink-2); font-size: .78rem; line-height: 1.3; }
+@media (max-width: 420px) { .install-pics { margin-left: 0; } }
+
+.iv { font-family: var(--app-font); }
+.iv-frame { fill: var(--card); stroke: var(--rule); stroke-width: 1.5; }
+.iv-toolbar { fill: color-mix(in srgb, var(--rule) 45%, var(--card)); }
+.iv-pill { fill: color-mix(in srgb, var(--rule) 55%, var(--card)); }
+.iv-field { fill: var(--paper); stroke: var(--rule); stroke-width: 1; }
+.iv-sheet { fill: var(--paper); stroke: var(--rule); stroke-width: 1.2; }
+.iv-btn { fill: color-mix(in srgb, var(--rule) 55%, var(--card)); }
+.iv-bar { fill: color-mix(in srgb, var(--ink-2) 35%, transparent); }
+.iv-appicon { fill: color-mix(in srgb, var(--ink-2) 30%, transparent); }
+.iv-sep { stroke: var(--rule); stroke-width: 1; }
+.iv-t { fill: var(--ink); font-size: 14px; }
+.iv-t.small { font-size: 12px; }
+.iv-t.muted { fill: var(--ink-2); }
+.iv-t.dim { fill: var(--ink-2); opacity: .5; }
+.iv-t.strong { font-weight: 600; }
+.iv-t.accent { fill: var(--app); }
+.iv-dot { fill: var(--ink); }
+.iv-dot.dim { opacity: .45; }
+.iv-glyph { stroke: var(--app); fill: none; }
+.iv-glyph-fill { fill: var(--ink-2); }
+.iv-ring { fill: none; stroke: var(--app); stroke-width: 3; }
+.iv-halo { fill: none; stroke: var(--app); stroke-width: 7; opacity: .22; }
+
