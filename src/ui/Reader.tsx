@@ -1,53 +1,70 @@
-/** The reader: a window of sections in its own scrolling frame, extended as you near either end
- *  and moved outright for a far jump, so a document of thousands of pages opens at once. */
+/** The full-screen reader. The scroll bar, map and magnifier are the shared scroll engine
+ *  (src/advanced-scroll); this file gives it a page to work on: a scrolling frame holding a window of the
+ *  document, extended as you near either end and moved outright for a far jump. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { buildRail } from '../engine/pageRail';
-import { offsetWithin, scrollToTop } from '../engine/pageScroll';
-import { indexAtPos } from '../engine/pageScrub';
+import {
+  BOOK_SCROLL_ID, PageDisplay, pageScrollTo, pageScrollTopFor, pageScrollY, reachPlan, refreshReadingMarks,
+  REPLACE_DWELL_MS, usePlace, useReadingFeed, type JumpOpts, type PlaceFeed, type ScrubTarget,
+} from '../advanced-scroll';
 import { pageLabelAt, type DocumentSource, type Section } from '../engine/schema';
-import { gateStep, newGate, type GateState } from '../engine/scrollGate';
-import { prefetchPlan, reachPlan } from '../engine/sectionReach';
-import { makeStreamQueue } from '../engine/streamQueue';
-import { measureReserve } from '../engine/trackReserve';
+import { buildModel, unitAt } from '../lib/adapter';
 import { useSettings } from '../lib/settings';
+import { savedPage, savePage } from '../lib/place';
 import { Contents } from './Contents';
-import { Magnifier } from './Magnifier';
-import { makePlace } from './place';
-import { ScrollBarFuzzBox } from './ScrollBarFuzzBox';
-import { SectionView } from './SectionView';
+import { BackIcon } from './TopBar';
+import { UnitView } from './SectionView';
 
 /** painting cost kept mounted before the far end is let go */
-const KEEP_COST = 2600;
-const EDGE_PX = 1400;
-/** the reading line, px under the frame's top */
-const LINE = 28;
+const KEEP_COST = 9000;
+const EDGE_PX = 1500;
 
 interface Win { lo: number; hi: number }
 
-export function Reader({ source, toolbar }: { source: DocumentSource; toolbar?: React.ReactNode }) {
+const narrowScreen = () => window.matchMedia?.('(max-width: 719px)').matches ?? false;
+
+function useNarrow() {
+  const [narrow, set] = useState(narrowScreen);
+  useEffect(() => {
+    const m = window.matchMedia?.('(max-width: 719px)');
+    if (!m) return;
+    const on = () => set(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+
+function PageNow({ feed, label }: { feed: PlaceFeed; label(page: number): string }) {
+  const { page } = usePlace(feed);
+  return <span className="pgnow" data-testid="page-indicator">{page ? `p. ${label(Number(page))}` : ''}</span>;
+}
+function Title({ feed, headings, fallback }: { feed: PlaceFeed; headings: Record<string, string>; fallback: string }) {
+  const { section } = usePlace(feed);
+  return <h1 className="grow" data-book-part>{(section && headings[section]) || fallback}</h1>;
+}
+
+export function Reader({ source, docId, menu }: { source: DocumentSource; docId: string; menu?: (contents: () => void) => React.ReactNode }) {
   const { manifest, scrollMap, subsectionIndex } = source;
   const settings = useSettings();
-  const n = scrollMap.length, pageCount = manifest.pageCount;
-  const starts = useMemo(() => scrollMap.map(e => e.scrollRatio * pageCount), [scrollMap, pageCount]);
-  const costs = useMemo(() => scrollMap.map(e => e.renderCost), [scrollMap]);
-  const parts = useMemo(() => buildRail(scrollMap), [scrollMap]);
-  const labelAt = useCallback((pos: number) => pageLabelAt(manifest, Math.max(0, Math.min(pageCount - 1, Math.floor(pos)))), [manifest, pageCount]);
-  const endOf = (i: number) => (i + 1 < n ? starts[i + 1] : pageCount);
+  const narrow = useNarrow();
+  const pageCount = manifest.pageCount;
+  const model = useMemo(() => buildModel(scrollMap, subsectionIndex, pageCount, manifest.title, narrow), [scrollMap, subsectionIndex, pageCount, manifest.title, narrow]);
+  const { units, starts } = model;
+  const n = units.length;
+  const costs = useMemo(() => units.map(u => u.cost), [units]);
+  const label = useCallback((page: number) => pageLabelAt(manifest, Math.max(0, Math.min(pageCount, page) - 1)), [manifest, pageCount]);
+  const formatPage = useMemo(() => (manifest.pageLabels ? (p: string) => label(Number(p)) : undefined), [manifest.pageLabels, label]);
 
-  const root = useRef<HTMLDivElement>(null), head = useRef<HTMLElement>(null), frame = useRef<HTMLDivElement>(null);
-  const place = useMemo(makePlace, [source]);
-  const sections = useRef(new Map<number, Section>());
-  const chunkLoads = useRef(new Map<string, Promise<void>>());
   const [win, setWin] = useState<Win | null>(null);
   const winRef = useRef<Win | null>(null);
-  winRef.current = win;
-  const pending = useRef<{ i: number; frac: number } | null>(null);
-  const anchor = useRef<{ i: number; top: number } | null>(null);
   const [error, setError] = useState('');
-  const [current, setCurrent] = useState(0);
-  const [page, setPage] = useState(labelAt(0));
   const [toc, setToc] = useState(false);
-  const queue = useMemo(() => makeStreamQueue(cb => requestAnimationFrame(cb), id => cancelAnimationFrame(id)), []);
+  const sections = useRef(new Map<number, Section>());
+  const chunkLoads = useRef(new Map<string, Promise<void>>());
+  const painted = useRef<(() => void)[]>([]);
+  const anchor = useRef<{ id: string; top: number } | null>(null);
+  const gen = useRef(0), busy = useRef(false);
+  const feed = useReadingFeed(`${win?.lo}-${win?.hi}-${settings.scrollbar}-${settings.textSize}`);
 
   const loadChunk = useCallback((chunkId: string) => {
     let p = chunkLoads.current.get(chunkId);
@@ -60,242 +77,168 @@ export function Reader({ source, toolbar }: { source: DocumentSource; toolbar?: 
     return p;
   }, [source, manifest]);
 
-  const ensure = useCallback((lo: number, hi: number) => {
+  const loaded = useCallback((i: number) => sections.current.has(units[i].from) && sections.current.has(units[i].to), [units]);
+  const ensure = useCallback(async (lo: number, hi: number) => {
     const ids = new Set<string>();
-    for (let i = lo; i <= hi; i++) if (!sections.current.has(i)) ids.add(scrollMap[i].chunkId);
-    return ids.size ? Promise.all([...ids].map(loadChunk)).then(() => {}) : Promise.resolve();
-  }, [loadChunk, scrollMap]);
+    for (let s = units[lo].from; s <= units[hi].to; s++) if (!sections.current.has(s)) ids.add(scrollMap[s].chunkId);
+    if (ids.size) await Promise.all([...ids].map(loadChunk));
+  }, [units, scrollMap, loadChunk]);
 
-  const sectionEl = (i: number) => frame.current?.querySelector<HTMLElement>(`section[data-i="${i}"]`) ?? null;
+  /** Change the window, keeping the text under the reader where it is; resolves once it is painted. */
+  const show = useCallback((next: Win, keep = true) => new Promise<void>(done => {
+    const w = winRef.current;
+    if (keep && w) {
+      const stay = units[Math.max(w.lo, next.lo)];
+      const el = document.getElementById(`sec-${stay.id}`);
+      const inWindow = el && Math.max(w.lo, next.lo) <= Math.min(w.hi, next.hi);
+      // the first unit on screen that survives the change
+      let at = el;
+      if (inWindow) for (let k = Math.max(w.lo, next.lo); k <= Math.min(w.hi, next.hi); k++) {
+        const e = document.getElementById(`sec-${units[k].id}`);
+        if (e && e.getBoundingClientRect().bottom > 45) { at = e; break; }
+      }
+      anchor.current = at && inWindow ? { id: at.id, top: at.getBoundingClientRect().top } : null;
+    } else anchor.current = null;
+    if (w && w.lo === next.lo && w.hi === next.hi) { done(); return; }
+    painted.current.push(done);
+    winRef.current = next;
+    setWin(next);
+  }), [units]);
 
-  /** The place at the reading line. */
-  const readPlace = useCallback(() => {
-    const el = frame.current;
-    if (!el) return;
-    const line = el.getBoundingClientRect().top + LINE + 1;
-    const list = el.querySelectorAll<HTMLElement>('section[data-i]');
-    let found: HTMLElement | null = list[0] ?? null;
-    for (const s of list) { if (s.getBoundingClientRect().top <= line) found = s; else break; }
-    if (!found) return;
-    const i = Number(found.dataset.i), r = found.getBoundingClientRect();
-    const frac = Math.min(1, Math.max(0, (line - 1 - r.top) / Math.max(1, r.height)));
-    const atEnd = winRef.current?.hi === n - 1 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
-    const pos = atEnd ? pageCount - 0.001 : Math.min(pageCount - 0.001, starts[i] + frac * (endOf(i) - starts[i]));
-    place.set(Math.max(0, pos));
-    setCurrent(i);
-    setPage(labelAt(pos));
-  }, [starts, pageCount, place, labelAt, n]); // eslint-disable-line
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    anchor.current = null;
+    if (a) {
+      const el = document.getElementById(a.id);
+      const moved = el ? el.getBoundingClientRect().top - a.top : 0;
+      if (Math.abs(moved) > 0.5) pageScrollTo(pageScrollY() + moved);
+    }
+    refreshReadingMarks();
+    for (const done of painted.current.splice(0)) done();
+  }, [win]);
 
-  // ---- the magnifier comes up for a scroll that is really moving, and fades at rest
-  const [shown, setShown] = useState(false);
-  const holds = useRef(0), fade = useRef(0), gate = useRef<GateState | null>(newGate()), quiet = useRef(0);
-  const poke = useCallback(() => {
-    setShown(true);
-    clearTimeout(fade.current);
-    if (!holds.current) fade.current = window.setTimeout(() => setShown(false), settings.fadeMs);
-  }, [settings.fadeMs]);
-  const hold = useCallback((on: boolean) => {
-    holds.current = Math.max(0, holds.current + (on ? 1 : -1));
-    queue.held(holds.current > 0);
-    poke();
-  }, [poke, queue]);
-  // the rail and the box each report a hold once; a pointer resting on the box is one more
-  const boxHolds = useRef({ box: false, rail: false });
-  const holdBox = useCallback((on: boolean) => { if (boxHolds.current.box !== on) { boxHolds.current.box = on; hold(on); } }, [hold]);
-  const holdRail = useCallback((on: boolean) => { if (boxHolds.current.rail !== on) { boxHolds.current.rail = on; hold(on); } }, [hold]);
-  useEffect(() => () => clearTimeout(fade.current), []);
+  /** Put a page's mark just under the header. */
+  const land = useCallback((id: string, page: number) => {
+    const sec = document.getElementById(`sec-${id}`);
+    if (!sec) return;
+    let at: HTMLElement = sec;
+    for (const m of sec.querySelectorAll<HTMLElement>('.pg[data-page]')) { if (Number(m.dataset.page) <= page) at = m; else break; }
+    const bar = document.querySelector<HTMLElement>('.appbar')?.offsetHeight ?? 45;
+    const first = page <= 1;
+    pageScrollTo(first ? 0 : pageScrollTopFor(at.getBoundingClientRect().top) - bar - 6);
+  }, []);
 
-  const scrollTo = useCallback((i: number, frac: number) => {
-    const el = frame.current, s = sectionEl(i);
-    if (!el || !s) return false;
-    quiet.current = performance.now() + 120; // our own scroll is not the reader moving
-    gate.current = newGate();
-    scrollToTop(el, offsetWithin(el, s) + frac * s.offsetHeight - (frac > 0.001 || i > 0 ? LINE : LINE * 2));
-    readPlace();
-    return true;
-  }, [readPlace]);
-
-  // one jump at a time, always to the latest place asked for
-  const want = useRef<number | null>(null), busy = useRef(false);
-  const jump = useCallback((pos: number) => {
-    want.current = pos;
-    if (busy.current) return;
+  const jumpTo = useCallback(async ({ id, page }: ScrubTarget, opts: JumpOpts = {}): Promise<boolean> => {
+    const i = Number(id.slice(1));
+    if (!(i >= 0 && i < n)) return true;
+    const planNow = () => { const w = winRef.current; return w ? reachPlan(i, w.lo, w.hi, loaded(i), costs) : 'replace'; };
+    let plan = planNow();
+    if (plan === 'replace' && opts.held) {
+      await new Promise<void>(r => setTimeout(r, REPLACE_DWELL_MS));
+      if (opts.stillWanted && !opts.stillWanted()) return false;
+      plan = planNow();
+    }
+    if (plan === 'have') { if (!opts.glide) land(id, Number(page)); return true; }
+    const g = ++gen.current;
     busy.current = true;
-    void (async () => {
-      try {
-        while (want.current != null) {
-          const p = want.current;
-          want.current = null;
-          const i = indexAtPos(starts, p);
-          const frac = Math.min(1, Math.max(0, (p - starts[i]) / Math.max(1e-6, endOf(i) - starts[i])));
-          const w = winRef.current;
-          const plan = w ? reachPlan(i, w.lo, w.hi, sections.current.has(i), costs) : 'replace';
-          if (plan === 'have' && scrollTo(i, frac)) { place.set(p); continue; }
-          queue.focus(String(i));
-          const lo = plan === 'extend-down' ? w!.lo : Math.max(0, i - 1);
-          const hi = plan === 'extend-up' ? w!.hi : Math.min(n - 1, i + 2);
-          await ensure(lo, hi);
-          pending.current = { i, frac };
-          anchor.current = null;
-          const next = { lo, hi };
-          winRef.current = next;
-          setWin(next);
-          await new Promise(requestAnimationFrame);
-        }
-      } catch (e) {
-        setError((e as Error).message);
-      } finally {
-        busy.current = false;
-      }
-    })();
-  }, [starts, costs, ensure, scrollTo, n, place, queue]); // eslint-disable-line
-
-  const jumpAndShow = useCallback((pos: number) => { jump(pos); poke(); }, [jump, poke]);
-
-  /** Grow the window toward whichever end is near, keeping the text on screen where it is. */
-  const growing = useRef(false);
-  const maintain = useCallback(async () => {
-    const el = frame.current, w = winRef.current;
-    if (!el || !w || growing.current || busy.current) return;
-    const down = w.hi < n - 1 && el.scrollHeight - el.scrollTop - el.clientHeight < EDGE_PX;
-    const up = w.lo > 0 && el.scrollTop < EDGE_PX;
-    if (!down && !up) return;
-    growing.current = true;
     try {
-      const next = { ...w };
-      if (down) next.hi = w.hi + 1; else next.lo = w.lo - 1;
+      const w = winRef.current;
+      const next: Win = plan === 'extend-down' ? { lo: w!.lo, hi: Math.min(n - 1, i + 2) }
+        : plan === 'extend-up' ? { lo: Math.max(0, i - 2), hi: w!.hi }
+        : { lo: Math.max(0, i - 2), hi: Math.min(n - 1, i + 5) };
       await ensure(next.lo, next.hi);
-      if (winRef.current !== w) return;
-      let cost = 0;
-      for (let i = next.lo; i <= next.hi; i++) cost += costs[i];
-      const first = sectionEl(w.lo);
-      // let the far end go, never anything near the screen
-      const view = el.getBoundingClientRect();
-      while (cost > KEEP_COST && next.hi - next.lo > 2) {
-        const far = down ? next.lo : next.hi, s = sectionEl(far);
-        if (!s) break;
-        const r = s.getBoundingClientRect();
-        if (down ? r.bottom > view.top - EDGE_PX : r.top < view.bottom + EDGE_PX) break;
-        cost -= costs[far];
-        if (down) next.lo++; else next.hi--;
-      }
-      const keep = sectionEl(Math.max(next.lo, Math.min(next.hi, w.lo))) ?? first;
-      anchor.current = keep ? { i: Number(keep.dataset.i), top: keep.getBoundingClientRect().top } : null;
-      winRef.current = next;
-      setWin(next);
+      if (g !== gen.current) return true;
+      await show(next, plan !== 'replace');
+      if (plan === 'replace') land(id, Number(page));
+      else if (!opts.glide) land(id, Number(page));
     } catch (e) {
       setError((e as Error).message);
+      return false;
     } finally {
-      growing.current = false;
+      if (g === gen.current) busy.current = false;
     }
-  }, [ensure, costs, n]);
+    return true;
+  }, [n, costs, loaded, ensure, show, land]);
 
-  useLayoutEffect(() => {
-    const el = frame.current;
-    if (!el || !win) return;
-    const p = pending.current, a = anchor.current;
-    pending.current = anchor.current = null;
-    if (p) scrollTo(p.i, p.frac);
-    else if (a) {
-      const s = sectionEl(a.i);
-      if (s) { quiet.current = performance.now() + 120; el.scrollTop += s.getBoundingClientRect().top - a.top; }
-    }
-    readPlace();
-    const t = window.setTimeout(() => void maintain(), 30);
-    // ask ahead for what the window will reach next
-    for (const k of prefetchPlan(costs, win.lo, win.hi, i => sections.current.has(i))) void loadChunk(scrollMap[k].chunkId).catch(() => {});
-    return () => clearTimeout(t);
-  }, [win]); // eslint-disable-line
+  const goToPage = useCallback((page: number) => {
+    const i = unitAt(units, page);
+    return jumpTo({ id: units[i].id, page: String(page) });
+  }, [units, jumpTo]);
 
-  // open at the start
+  // Open where this tab last was in the document. A new model (the screen crossed the narrow line) keeps the window.
   useEffect(() => {
-    sections.current.clear();
-    chunkLoads.current.clear();
-    setWin(null);
-    winRef.current = null;
-    setError('');
     let live = true;
-    void ensure(0, 0).then(() => {
-      if (!live) return;
-      winRef.current = { lo: 0, hi: 0 };
-      setWin(winRef.current);
-      // fill the screen one section a frame
-      const off = queue.add({
-        id: '0', order: 0,
-        step: () => {
-          const el = frame.current, w = winRef.current;
-          if (!el || !w || !live) return off();
-          if (el.scrollHeight - el.scrollTop > el.clientHeight + EDGE_PX || w.hi >= n - 1) return off();
-          void maintain();
-        },
-      });
-    }).catch(e => setError((e as Error).message));
+    winRef.current = null;
+    setWin(null);
+    const page = Math.min(pageCount, savedPage(docId));
+    void (async () => {
+      const i = unitAt(units, page);
+      const next = { lo: Math.max(0, i - 2), hi: Math.min(n - 1, i + 5) };
+      try {
+        await ensure(next.lo, next.hi);
+        if (!live) return;
+        await show(next, false);
+        if (page > 1) land(units[i].id, page);
+        else pageScrollTo(0);
+      } catch (e) { if (live) setError((e as Error).message); }
+    })();
     return () => { live = false; };
-  }, [source]); // eslint-disable-line
+  }, [units, n, docId, pageCount, ensure, show, land]);
 
-  const ticking = useRef(0);
-  const onScroll = () => {
-    if (ticking.current) return;
-    ticking.current = requestAnimationFrame(() => {
-      ticking.current = 0;
-      const el = frame.current;
-      if (!el) return;
-      readPlace();
-      const now = performance.now();
-      if (now > quiet.current) {
-        const r = gateStep(gate.current, { t: now, y: el.scrollTop, vh: el.clientHeight });
-        gate.current = r.state;
-        if (r.fast || (shown && !holds.current)) poke();
-      }
-      void maintain();
-    });
-  };
+  useEffect(() => feed.subscribe(() => { const p = Number(feed.get().page); if (p) savePage(docId, p); }), [feed, docId]);
 
-  // the bar never moves when a long title wraps: the header keeps the height of its tallest title
-  useLayoutEffect(() => {
-    const header = head.current!;
-    const measure = () => {
-      header.style.minHeight = '';
-      const longest = [...scrollMap].sort((a, b) => b.label.length - a.label.length).slice(0, 8);
-      const r = measureReserve(header, Object.fromEntries(longest.map(e => [e.id, e.heading || manifest.title])));
-      header.style.minHeight = `${r.top}px`;
+  // Extend the window as either end comes near.
+  useEffect(() => {
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const w = winRef.current;
+      if (!w || busy.current) return;
+      const host = document.documentElement.classList.contains('book-bar-hidden') ? document.getElementById(BOOK_SCROLL_ID)! : document.documentElement;
+      const y = pageScrollY(), view = host.clientHeight;
+      const down = w.hi < n - 1 && host.scrollHeight - y - view < EDGE_PX;
+      const up = w.lo > 0 && y < EDGE_PX;
+      if (!down && !up) return;
+      let { lo, hi } = w;
+      if (down) hi = Math.min(n - 1, hi + 4);
+      else lo = Math.max(0, lo - 3);
+      let cost = 0;
+      for (let k = lo; k <= hi; k++) cost += costs[k];
+      while (cost > KEEP_COST && hi - lo > 8) cost -= down ? costs[lo++] : costs[hi--];
+      busy.current = true;
+      const g = ++gen.current;
+      ensure(lo, hi).then(() => (g === gen.current ? show({ lo, hi }) : undefined))
+        .catch(e => setError((e as Error).message))
+        .finally(() => { if (g === gen.current) { busy.current = false; on(); } });
     };
-    measure();
-    void document.fonts?.ready.then(measure);
-    let width = header.clientWidth;
-    const ro = new ResizeObserver(() => { if (header.clientWidth !== width) { width = header.clientWidth; measure(); } });
-    ro.observe(header);
-    return () => ro.disconnect();
-  }, [source, settings.textSize]); // eslint-disable-line
+    const on = () => { if (!raf) raf = requestAnimationFrame(check); };
+    document.addEventListener('scroll', on, { passive: true, capture: true });
+    on();
+    return () => { document.removeEventListener('scroll', on, { capture: true }); cancelAnimationFrame(raf); };
+  }, [n, costs, ensure, show, win === null]);
 
-  // headings above an untitled stretch still name it
-  const title = useMemo(() => {
-    for (let i = current; i >= 0; i--) if (scrollMap[i]?.heading) return scrollMap[i].heading;
-    return manifest.title;
-  }, [current, scrollMap, manifest]);
-
+  const verses = useMemo(() => scrollMap.length > 0 && /\b(Bible|Version)\b/.test(manifest.title), [scrollMap, manifest.title]);
   const mounted: number[] = [];
-  if (win) for (let i = win.lo; i <= win.hi; i++) if (sections.current.has(i)) mounted.push(i);
-  const verses = manifest.id === 'kjv' || manifest.id === 'asv';
+  if (win) for (let i = win.lo; i <= Math.min(win.hi, n - 1); i++) if (loaded(i)) mounted.push(i);
+  const display = settings.scrollbar || settings.magnifier;
 
   return (
-    <div ref={root} className={`reader${settings.scrollbar ? ' has-rail' : ''}`}>
-      <header ref={head} className="reader-head">
-        <div className="reader-title">
-          <span className="reader-doc">{manifest.title}</span>
-          <span className="reader-part" data-doc-title>{title}</span>
-        </div>
-        <div className="reader-tools">
-          <button onClick={() => setToc(t => !t)} aria-expanded={toc}>Contents</button>
-          {settings.magnifier && <button onClick={() => (shown ? (clearTimeout(fade.current), setShown(false)) : poke())} aria-pressed={shown}>Magnify</button>}
-          {toolbar}
-        </div>
-      </header>
-      <div className="reader-body">
-        <div ref={frame} className="reader-scroll" onScroll={onScroll} tabIndex={0} aria-label={manifest.title}>
-          <article className="column">
-            {error && <p className="error" role="alert">{error}</p>}
-            {!win && !error && <p className="loading">Opening…</p>}
+    <>
+      <div id={BOOK_SCROLL_ID} className="book-scroll">
+        <header className="appbar bookbar" data-fixed-height>
+          <div className="appbar-in">
+            <a className="app-back" href="#/" aria-label="Back" onClick={e => { if (history.state?.app) { e.preventDefault(); history.back(); } }}><BackIcon /></a>
+            <Title feed={feed} headings={model.headings} fallback={manifest.title} />
+            <span className="bar-end">
+              <PageNow feed={feed} label={label} />
+              {menu?.(() => setToc(true))}
+            </span>
+          </div>
+        </header>
+        <main className="wrap">
+          {error && <p className="error" role="alert">{error}</p>}
+          {!win && !error && <p className="loading">Opening…</p>}
+          <article className="doc" data-testid="document">
             {win?.lo === 0 && (
               <div className="title-page">
                 <h1>{manifest.title}</h1>
@@ -304,21 +247,29 @@ export function Reader({ source, toolbar }: { source: DocumentSource; toolbar?: 
               </div>
             )}
             {mounted.map(i => (
-              <SectionView key={scrollMap[i].id} section={sections.current.get(i)!} index={i} start={starts[i]} end={endOf(i)} verses={verses} labelAt={labelAt} />
+              <UnitView key={units[i].id} unit={units[i]} sections={sectionsOf(sections.current, units[i])} starts={starts} pageCount={pageCount} verses={verses} label={label} />
             ))}
             {win?.hi === n - 1 && <p className="the-end">❦</p>}
           </article>
-        </div>
-        {settings.magnifier && (
-          <Magnifier place={place} entries={subsectionIndex} pageCount={pageCount} visible={shown} labelAt={labelAt}
-            onJump={jumpAndShow} onHold={holdBox} onWheelThrough={dy => { if (frame.current) frame.current.scrollTop += dy; poke(); }} />
-        )}
-        {settings.scrollbar && (
-          <ScrollBarFuzzBox place={place} parts={parts} pageCount={pageCount} labelAt={labelAt} onJump={jumpAndShow} onHold={holdRail} />
-        )}
-        {toc && <Contents entries={subsectionIndex} pos={place.pos} pageCount={pageCount} onClose={() => setToc(false)} onPick={p => { setToc(false); jump(p); }} />}
+        </main>
       </div>
-      <footer className="reader-foot" data-testid="page-indicator">Page {page} <span>of {manifest.pageLabels?.[pageCount - 1] ?? pageCount.toLocaleString('en-US')}</span></footer>
-    </div>
+      {display && (
+        <PageDisplay titles={model.titles} headTitles={model.headings} reading={feed} scrub={units} outline={model.outline} onJump={jumpTo}
+          bar={settings.scrollbar} map={settings.scrollbar} magnify={settings.magnifier} idleMs={settings.fadeSec * 1000} formatPage={formatPage} />
+      )}
+      {toc && <Contents entries={subsectionIndex} pos={Number(feed.get().page ?? 1) - 1} pageCount={pageCount} onClose={() => setToc(false)} onPick={p => { setToc(false); void goToPage(Math.min(pageCount, Math.floor(p) + 1)); }} />}
+    </>
   );
+}
+
+/** The unit's sections, the same array while they are the same sections, so a unit is painted once. */
+const cache = new WeakMap<Section, Section[]>();
+function sectionsOf(map: Map<number, Section>, unit: { from: number; to: number }): Section[] {
+  const first = map.get(unit.from)!;
+  let list = cache.get(first);
+  if (!list || list.length !== unit.to - unit.from + 1) {
+    list = Array.from({ length: unit.to - unit.from + 1 }, (_, k) => map.get(unit.from + k)!);
+    cache.set(first, list);
+  }
+  return list;
 }

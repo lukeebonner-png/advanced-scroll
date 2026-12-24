@@ -1,24 +1,24 @@
-/** How the reader brings a section onto the page when the scroll bar points at it: extend the
- *  mounted window toward a near or light target, replace it for a far one. Arithmetic on counts and
- *  costs only, so the same rules hold for any section of any document. */
+/** How the Whole Book brings a section onto the page when the scroll bar points at it, and how a
+ *  section's text is put on the page without a long frame. Everything here is arithmetic on counts and
+ *  costs, so the same rules hold for any section anywhere in the book. */
 
 /** A section this many places beyond what is loaded is always added to the end (or start) of the
- *  loaded window, so the reader keeps its place and keeps moving. */
+ *  loaded window, so the book keeps its place and keeps moving. */
 export const NEAR_SECTIONS = 2;
 /** Farther than that, the window still grows toward the thumb when the sections between are light
- *  enough to put on the page on the way (a run of short sections): at most this
+ *  enough to put on the page on the way (a run of short sections at the back of the book): at most this
  *  many places, and at most `BRIDGE_COST` of painting in the sections between. Heavier or farther, the
- *  thumb has leapt, and the reader leaps with it. */
+ *  thumb has leapt, and the book leaps with it. */
 export const BRIDGE_SECTIONS = 8;
 export const BRIDGE_COST = 12000;
-/** A held thumb has to rest on a section this long before the reader replaces its window for it, so a
+/** A held thumb has to rest on a section this long before the book replaces its window for it, so a
  *  thumb sweeping past sections does not replace the window once for each. */
 export const REPLACE_DWELL_MS = 120;
 
 export type Reach = 'have' | 'load' | 'extend-down' | 'extend-up' | 'replace';
 
 /** What to do to show section `i` when sections `lo..hi` are on the page. `costs` is each section's
- *  painting cost by place in the document (its renderCost); without it only the near rule applies. */
+ *  painting cost by place in the book (see sectionCost); without it only the near rule applies. */
 export function reachPlan(i: number, lo: number, hi: number, loaded: boolean, costs?: readonly number[]): Reach {
   if (i >= lo && i <= hi) return loaded ? 'have' : 'load';
   if (i > hi) return canBridge(hi + 1, i - 1, i - hi, costs) ? 'extend-down' : 'replace';
@@ -38,7 +38,30 @@ export function canBridge(a: number, b: number, distance: number, costs?: readon
   return sum <= BRIDGE_COST;
 }
 
-/** How much to paint in one frame, in the cost units of nodeWeight. At rest, one slice (a budget of 1 is
+/** A section this costly is painted in slices. Below it the whole section paints in one short turn,
+ *  and slicing only adds frames. Reaches the Psalter, the Collects, the Occasional Prayers, the
+ *  lectionaries and the Calendar's tables, Midday, Morning and Evening Prayer, both Eucharists and the
+ *  other long rites. */
+export const STREAM_MIN = 450;
+/** The cost painted per slice: a few dozen text blocks, or about one printed table; a short frame even
+ *  on a slow phone. */
+export const STREAM_SLICE = 180;
+
+/** Cut a long run of items into slices of about `budget` cost to paint a few at a time. A slice never
+ *  begins right after an item that `canEnd` rejects. */
+export function sliceBy<T>(items: readonly T[], budget: number, weight: (item: T) => number, canEnd: (item: T) => boolean = () => true): T[][] {
+  const out: T[][] = [];
+  let cur: T[] = [], w = 0;
+  for (let i = 0; i < items.length; i++) {
+    cur.push(items[i]);
+    w += weight(items[i]);
+    if (w >= budget && canEnd(items[i])) { out.push(cur); cur = []; w = 0; }
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+/** How much to paint in one frame, in the app's cost units (about one per element put on the page). At rest, one slice (a budget of 1 is
  *  always spent by the first slice). While the scroll bar is held or settling, a few slices' worth, so what
  *  the thumb points at arrives sooner, but only while frames are keeping their pace: a frame that ran long
  *  means the phone is struggling, and the next one paints a single slice. Counting cost, not slices,
@@ -56,7 +79,8 @@ export function slicesWithin(costs: readonly number[], done: number, budget: num
   return n;
 }
 
-/** A section this costly is a big fetch as well as a big paint , so it is asked for as soon as it is within the window's reach, not when the thumb gets there. */
+/** A section this costly is a big fetch as well as a big paint (the Psalter is three quarters of a
+ *  megabyte), so it is asked for as soon as it is within the window's reach, not when the thumb gets there. */
 export const PREFETCH_HEAVY = 6000;
 /** Sections asked for ahead of the window's far edge, and behind its near one, whatever they are. */
 export const PREFETCH_AHEAD = 2;
@@ -64,7 +88,7 @@ export const PREFETCH_BEHIND = 1;
 
 /** Which sections to fetch ahead of time, in the order to ask: the next few in the direction of travel
  *  (and one behind), then any heavy section within bridging reach of either edge, heaviest first. Works
- *  from costs alone, so no section is named: whatever is heavy, wherever it sits in the document. */
+ *  from costs alone, so no section is named: whatever is heavy, wherever it sits in the book. */
 export function prefetchPlan(costs: readonly number[], lo: number, hi: number, have: (k: number) => boolean, reach = BRIDGE_SECTIONS): number[] {
   const out: number[] = [];
   const add = (k: number) => { if (k >= 0 && k < costs.length && !have(k) && !out.includes(k)) out.push(k); };
@@ -77,3 +101,12 @@ export function prefetchPlan(costs: readonly number[], lo: number, hi: number, h
   return out;
 }
 
+/** What the scroll bar can ask a jump to do. */
+export interface JumpOpts {
+  /** The thumb is held. A window that would be replaced waits for the thumb to rest (REPLACE_DWELL_MS). */
+  held?: boolean;
+  /** The book is gliding toward the thumb by itself: bring the section on, but do not scroll to it. */
+  glide?: boolean;
+  /** False once the thumb has moved on to another section. */
+  stillWanted?: () => boolean;
+}

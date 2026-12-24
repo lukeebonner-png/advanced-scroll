@@ -1,6 +1,6 @@
 /** One smoothing for the app: a jerky pointer or a low-resolution step eases toward where it
  *  should be, and then sits there. The same time constant is used for the magnifier and for the
- *  document, so the two move with the same calm. A short constant stays faithful to the finger; it only
+ *  book, so the two move with the same calm. A short constant stays faithful to the finger; it only
  *  takes the pixel jitter out. */
 export const GLIDE_MS = 48;
 

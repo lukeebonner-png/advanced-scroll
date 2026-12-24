@@ -1,37 +1,76 @@
-/** The map beside the scroll bar: the document's top divisions set down its height, their names
- *  kept clear of each other and of the finger on the bar. Pure layout. */
+/** The Whole Book's scroll bar as a map of the contents: the parts (the contents' headings) and
+ *  the sections inside them, placed to scale along the bar by page. The handle's centre sits on
+ *  its page, so a page `k` of `total` sits k/(total-1) of the way down the rail, and a part's band
+ *  runs from half a page before its first page to half a page after its last. Pure helpers; the
+ *  drawing lives in PageDisplay. */
+import { buildScrub, pageOrdinal, type ScrubSection } from './pageScrub';
+import { titleCase } from './titleCase';
 
+/** The label for the opening pages, which the printed contents sets under no heading. */
 export const FRONT_MATTER = 'Front matter';
 
-export interface RailPart { key: string; name: string; /** 0..1 down the bar */ top: number; height: number }
+export interface RailPart {
+  key: string; name: string;
+  /** Printed labels of the part's first and last pages. */
+  first: string; last: string;
+  /** Percent down the rail where the band starts, and its height in percent. */
+  top: number; height: number;
+  sections: string[];
+}
+export interface RailTick { id: string; top: number; part: boolean }
+export interface Rail { parts: RailPart[]; ticks: RailTick[]; partOf: Record<string, number>;
+  /** Each section's own stretch of the rail, in percent. */
+  spans: Record<string, { top: number; height: number }> }
 
-/** One band per top division (a run of sections sharing a group). */
-export function buildRail(sections: readonly { group?: string; scrollRatio: number }[]): RailPart[] {
+export function buildRail(sections: (ScrubSection & { group?: string | null; part?: string })[]): Rail {
+  const scrub = buildScrub(sections);
+  const total = scrub.total;
+  const pct = (k: number) => total > 1 ? Math.min(100, Math.max(0, (k / (total - 1)) * 100)) : (k <= 0 ? 0 : 100);
   const parts: RailPart[] = [];
+  const ticks: RailTick[] = [];
+  const partOf: Record<string, number> = {};
+  const spans: Rail['spans'] = {};
+  // Walk the sections in the same order buildScrub does. A map keyed only by id would keep the
+  // last strip of a narrowed service, and every strip of that service would collapse into one band.
+  let si = 0;
   for (const s of sections) {
-    const key = s.group ?? '';
+    const a = pageOrdinal(s.start), b = pageOrdinal(s.end);
+    if (a == null || b == null) continue;
+    const sp = scrub.spans[si++];
+    if (!sp) continue;
+    const key = s.part ?? s.group ?? '';
     const last = parts[parts.length - 1];
-    if (last && last.key === key) continue;
-    if (last) last.height = s.scrollRatio - last.top;
-    parts.push({ key, name: key || FRONT_MATTER, top: s.scrollRatio, height: 0 });
+    const top = pct(sp.from - 0.5), bottom = pct(sp.from + sp.count - 0.5);
+    if (last && last.key === key) {
+      last.height = bottom - last.top; last.last = String(s.end); last.sections.push(s.id);
+      ticks.push({ id: s.id, top, part: false });
+    } else {
+      parts.push({ key, name: s.part ? titleCase(s.part) : s.group ? titleCase(s.group) : FRONT_MATTER, first: String(s.start), last: String(s.end), top, height: bottom - top, sections: [s.id] });
+      ticks.push({ id: s.id, top, part: true });
+    }
+    // The full book has one section per id, so the band is that section's contents part.
+    // A narrowed service repeats an id across strips; the band for a page is partAt, not this.
+    if (!s.part || partOf[s.id] == null) partOf[s.id] = parts.length - 1;
+    if (!s.part) spans[s.id] = { top, height: bottom - top };
   }
-  const last = parts[parts.length - 1];
-  if (last) last.height = 1 - last.top;
-  return parts;
+  return { parts, ticks, partOf, spans };
 }
 
-/** The band a place falls in, or -1. */
-export function partAt(parts: readonly RailPart[], fraction: number): number {
-  let at = -1;
-  for (let i = 0; i < parts.length && parts[i].top <= fraction + 1e-9; i++) at = i;
-  return at;
-}
-
-/** Which names fit on a bar `span` px tall at about `each` px apiece: the largest divisions first,
- *  in document order. */
-export function fitParts(parts: readonly RailPart[], span: number, each = 30): number[] {
-  const room = Math.max(1, Math.floor(span / each));
-  return parts.map((p, i) => i).sort((a, b) => parts[b].height - parts[a].height).slice(0, room).sort((a, b) => a - b);
+/** The edge-map band for a page. The full book has one band per contents part. A narrowed service
+ *  splits one section into several strips that share that section's id, so the band is the strip
+ *  whose pages contain this one. */
+export function partAt(rail: Rail, id: string | null, page: string | null): number {
+  if (!id) return -1;
+  const o = page == null ? null : pageOrdinal(page);
+  if (o != null) {
+    for (let i = 0; i < rail.parts.length; i++) {
+      const p = rail.parts[i];
+      if (!p.sections.includes(id)) continue;
+      const a = pageOrdinal(p.first), b = pageOrdinal(p.last);
+      if (a != null && b != null && o >= Math.min(a, b) && o <= Math.max(a, b)) return i;
+    }
+  }
+  return rail.partOf[id] ?? -1;
 }
 
 /** How strongly a point `y` feels a circular lens centred at `at`. 1 at the centre, 0 at the rim,

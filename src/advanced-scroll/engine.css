@@ -1,0 +1,128 @@
+/* The shared scroll engine's styles. It draws with these tokens, which the app defines:
+   --paper --ink --ink-2 --rule --app (accent) --book (serif stack) --book-size --measure. */
+/* ---------- the Whole Book's live page display and grabbable scroll bar ----------
+   The right third (--pc-map) holds the section names for the bar's whole height. The sidebar
+   fuzz (--pc-fuzz-extra wider than that third) and the magnifier fuzz overlap by --pc-seam.
+   Both papers fade across one longer shared ease (--pc-fade), the same paper, so the overlap
+   is not a darker stripe. The band fades only at its edges, so the subsection list can use the height. */
+.pdx { position: static; --pc-map: calc(100vw / 3); --pc-seam: 56px; --pc-fade: 92px; --pc-fuzz-extra: 72px; --pc-loupe-grow: 18px; }
+.pd { position: fixed; left: 0; right: calc(var(--pc-map) + var(--pc-fuzz-extra) - var(--pc-seam) - var(--pc-loupe-grow)); bottom: 0; z-index: 15; pointer-events: none; font-size: var(--book-size); line-height: 1.2;
+  height: 38vh; height: 38dvh; min-height: 230px; overflow: hidden;
+  transform: translateY(100%); opacity: 0; visibility: hidden;
+  transition: transform .5s cubic-bezier(.3,.7,.2,1), opacity .4s ease, visibility 0s linear .5s; }
+.pdx.is-on .pd { transform: translateY(0); opacity: 1; visibility: visible; transition: transform .32s cubic-bezier(.3,.7,.2,1), opacity .24s ease, visibility 0s; }
+/* While the band is up, a finger on it scrolls its list (and the book with it), not the page. */
+.pdx.is-on .pd { pointer-events: auto; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.pdx.is-box .pd { cursor: grabbing; }
+/* The band's paper fades out across the same ease the column fades in. */
+.pd-veil-x { position: absolute; inset: 0;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - var(--pc-fade)), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - var(--pc-fade)), transparent 100%); }
+/* Paper alone, no backdrop blur: a blur over the scrolling book re-reads and re-blurs a third of the
+   screen every frame, which is what budget phones drop frames on. The paper is a touch denser where
+   the blur used to soften what shows through, and its top edge folds in the old vertical mask, so
+   the band fades in from the page exactly as before. Like .pc-wash, it is a plain gradient. */
+.pd-veil { position: absolute; inset: 0;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--paper) 0%, transparent) 0%, color-mix(in srgb, var(--paper) 24%, transparent) 3.5%, color-mix(in srgb, var(--paper) 88%, transparent) 7%, color-mix(in srgb, var(--paper) 96%, transparent) 16%, color-mix(in srgb, var(--paper) 96%, transparent) 100%); }
+.pd-in { position: relative; height: 100%; max-width: calc(var(--measure) + 2rem); margin: 0 auto; padding: .2em 16px calc(.35em + env(safe-area-inset-bottom, 0px)) 16px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.pd-mid { position: relative; contain: layout paint; flex: 1 1 auto; align-self: stretch; min-height: 0; overflow: hidden; margin-top: .15em; text-align: left; }
+.pd-mid.overflows { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%); }
+.pd-loupe { padding: .15em 2px .4em; font-family: var(--book); font-size: clamp(13px, calc(var(--book-size) * .74), 16px); line-height: 1.2; color: var(--ink); font-feature-settings: 'kern', 'liga', 'onum'; }
+/* its own layer only while the band is up and the list can slide */
+.pdx.is-on .pd-loupe, .pdx.is-drag .pd-loupe { will-change: transform; }
+.pd-num { flex: none; padding-top: .4em; font-size: 1.7em; line-height: 1; font-variant-numeric: oldstyle-nums; font-feature-settings: 'kern', 'liga', 'onum'; letter-spacing: .04em; color: var(--ink); }
+/* The scroll bar. At rest only its handle shows: a slim blue bar on the right edge, inside the 16px
+   the page leaves free there, so it covers no text, in a 44px-wide, 56px-tall touch target whose
+   centre sits on its page. Only the handle takes touches; the rest of the page scrolls and taps as
+   always. While the band is up, a fine map of the book's parts shows down the edge for the bar's
+   whole height (to scale; the part you are in darker, the section you are in blue). The right third
+   is that map. The magnifier is the band on the left two-thirds, so it never covers the map or
+   shortens the bar. The part you are in is set in the band, like the book's contents (small
+   capitals, hairline rules, old-style figures): its sections one to a line and the one you are in
+   opened into a ruler of its pages with the book's own headings at their pages. While held, the
+   other parts' names wrap down the right third, the full height of the bar. Type is the book's,
+   sized from the text size within limits. */
+.pd-track { position: fixed; right: 0; top: var(--pd-top, 56px); bottom: env(safe-area-inset-bottom, 0px); width: 44px; z-index: 16; pointer-events: none;
+  --pc-x: 8px; --pc-w: calc(var(--pc-map) - 30px); --pc-fs: clamp(13px, calc(var(--book-size) * .74), 16px);
+  --pc-shadow: 0 1px 2px rgba(29,27,23,.06), 0 10px 30px rgba(29,27,23,.10); }
+/* Not drawn until its reserved top is final (measured before first paint, see trackReserve.ts), so the first frame it appears in is its final place. */
+.pdx:not(.pd-reserved) .pd-track { visibility: hidden; }
+:root[data-theme="dark"] .pd-track { --pc-shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px rgba(0,0,0,.42); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pd-track { --pc-shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px rgba(0,0,0,.42); } }
+.pd-thumb { position: absolute; top: 0; right: 0; pointer-events: auto; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; will-change: transform; }
+.pd-thumb::before { content: ''; position: absolute; right: calc(var(--pc-x) - 3px); top: 9px; bottom: 9px; width: 6px; border-radius: 3px; background: var(--app);
+  box-shadow: 0 0 0 2px var(--paper); transition: width .2s ease, right .2s ease, top .2s ease, bottom .2s ease; }
+.pdx.is-drag .pd-thumb { cursor: grabbing; }
+.pdx.is-drag .pd-thumb::before { right: calc(var(--pc-x) - 5px); width: 10px; border-radius: 5px; top: 6px; bottom: 6px; }
+.pc, .pc-map, .pc-col, .pc-wash { pointer-events: none; }
+.pc { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s linear .3s; }
+.pdx.is-on .pc, .pdx.is-drag .pc { opacity: 1; visibility: visible; transition: opacity .18s ease, visibility 0s; }
+/* the map: one hairline band per part, as long as the part is */
+.pc-map { position: absolute; right: 0; width: 16px; }
+.pc-band { position: absolute; right: calc(var(--pc-x) - 1px); width: 2px; border-bottom: 2px solid transparent; background-clip: padding-box; box-sizing: border-box; min-height: 3px; border-radius: 1px; background-color: color-mix(in srgb, var(--ink) 26%, transparent); }
+.pc-band.alt { background-color: color-mix(in srgb, var(--ink) 16%, transparent); }
+.pc-band.on { background-color: color-mix(in srgb, var(--ink) 55%, transparent); }
+.pc-here-band { position: absolute; right: calc(var(--pc-x) - 1.5px); width: 3px; min-height: 3px; border-radius: 1.5px; background: var(--app); }
+/* The part you are in: blue as tall as that part's strip or its title, whichever is taller. It is
+   exactly as wide as the fuzz and fades left through the same mask, so it covers the fuzz to its
+   left edge and takes the fuzz's shape as it fades out. */
+.pc-blue { position: absolute; right: 0; top: 0; height: 100px; width: calc(var(--pc-map) + var(--pc-fuzz-extra)); opacity: 0; visibility: hidden; pointer-events: none;
+  transform: scaleY(0); transform-origin: right top;
+  background: color-mix(in srgb, var(--app) 34%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 var(--pc-fade));
+  mask-image: linear-gradient(to right, transparent 0%, #000 var(--pc-fade));
+  transition: opacity .2s ease, visibility 0s linear .2s; }
+.pdx.is-drag .pc-blue { opacity: 1; visibility: visible; will-change: transform, scale; transition: opacity .2s ease, visibility 0s; }
+/* while held, paper fuzz behind the names, wider than the right third so the names read clear of
+   the page. Its left edge fades across the same seam as the magnifier, and the two overlap.
+   It sits under the magnifier (and over the page), so the magnifier's names and page numbers stay
+   crisp where the two overlap; the map, the blue and the names beside it stay above both. */
+.pc-wash { position: fixed; top: 0; bottom: 0; right: 0; z-index: 14; pointer-events: none; width: calc(var(--pc-map) + var(--pc-fuzz-extra)); opacity: 0; visibility: hidden;
+  transform-origin: right center;
+  background: color-mix(in srgb, var(--paper) 96%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 var(--pc-fade));
+  mask-image: linear-gradient(to right, transparent 0%, #000 var(--pc-fade));
+  transition: opacity .2s ease, visibility 0s linear .2s; }
+.pdx.is-drag .pc-wash { opacity: 1; visibility: visible; will-change: scale; transition: opacity .2s ease, visibility 0s; }
+/* the column beside the map */
+.pc-col { position: absolute; contain: layout style; right: 22px; width: var(--pc-w); font-family: var(--book); font-size: var(--pc-fs); line-height: 1.2; color: var(--ink); font-feature-settings: 'kern', 'liga', 'onum'; }
+/* The tracking sits after every glyph, including the last. On a name that just fills the column that trailing gap wrapped the last letter onto its own line (Confirmation, Documentary). The negative margin gives that gap back, and a word is not broken. */
+.pc-part { position: absolute; left: 0; right: 8px; top: 0; text-align: right; text-wrap: balance; overflow-wrap: normal; word-break: normal; font-variant-caps: small-caps; letter-spacing: .08em; margin-right: -.08em; color: var(--ink-2);
+  opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
+.pdx.is-drag .pc-part { opacity: 1; visibility: visible; will-change: transform; transition: opacity .2s ease, visibility 0s; }
+.pc-part.on { color: var(--ink); }
+.pc-num { flex: none; font-variant-numeric: oldstyle-nums tabular-nums; letter-spacing: .02em; color: var(--ink-2); font-size: .92em; }
+.pc-loupe-h { display: flex; align-items: baseline; gap: 8px; padding: 0 4px 7px 0; margin-bottom: 4px; border-bottom: 1px solid var(--rule); }
+.pc-pt-name { flex: 1; min-width: 0; font-variant-caps: small-caps; letter-spacing: .1em; font-size: 1.06em; color: var(--ink); }
+.pc-body { position: relative; }
+.pc-row { position: absolute; left: 0; right: 4px; display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
+.pc-row-t { flex: 1; min-width: 0; font-variant-caps: small-caps; letter-spacing: .05em; text-wrap: balance; }
+.pc-row.open { color: var(--ink); align-items: baseline; padding-top: 5px; }
+.pc-row.open .pc-row-t { font-size: 1.04em; letter-spacing: .06em; }
+.pc-row, .pc-name, .pc-ruler, .pc-now { z-index: 1; }
+.pd-loupe .pc-name-t { text-align: left; }
+/* The reading dot already sits on this rule. Drawn in the ink, so it reads as part of the type. */
+.pc-ruler { position: absolute; right: 12px; width: 1px; background: color-mix(in srgb, var(--ink) 78%, transparent); }
+/* Every heading is always drawn, at one fixed place (layoutRibbon). No tick beside it. */
+.pc-name { position: absolute; left: 0; right: 34px; top: 0; display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); font-variant-caps: small-caps; letter-spacing: .04em; font-size: .94em; }
+.pc-name.l0 { font-size: 1.16em; letter-spacing: .08em; color: var(--ink); }
+.pc-name.l1 { font-size: 1.04em; color: var(--ink); }
+.pc-name.l2 { font-size: .94em; }
+.pc-name.l3 { font-size: .8em; }
+.pc-name.here { color: var(--app); }
+.pc-name.here .pc-num { color: var(--app); }
+.pc-name-t { flex: 1; min-width: 0; text-align: right; text-wrap: balance; }
+/* the reading dot: fixed at the centre of the magnifier's window; the list slides under it */
+.pc-now { position: absolute; top: 50%; right: 2px; width: 26px; height: 0; z-index: 2; }
+.pc-now::before { content: ''; position: absolute; right: 9px; top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--app); box-shadow: 0 0 0 2px var(--paper); }
+/* The Whole Book's own thumb is the only bar. iPhone Safari draws its indicator on the
+   viewport, and scrollbar-width / ::-webkit-scrollbar do not hide that one, so the viewport
+   is locked and the book scrolls inside .book-scroll (whose bar those properties do hide).
+   The class is on <html> only while that reader is open; every other page keeps window scrolling. */
+html.book-bar-hidden, html.book-bar-hidden body { height: 100%; height: 100dvh; overflow: hidden; }
+html.book-bar-hidden { scrollbar-width: none; -ms-overflow-style: none; }
+html.book-bar-hidden .book-scroll { height: 100%; overflow-x: hidden; overflow-y: auto; overflow-anchor: auto; scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+html.book-bar-hidden .book-scroll > .wrap { padding-bottom: calc(38vh + env(safe-area-inset-bottom, 0px)); padding-bottom: calc(38dvh + env(safe-area-inset-bottom, 0px)); }
+html.book-bar-hidden::-webkit-scrollbar, html.book-bar-hidden body::-webkit-scrollbar, html.book-bar-hidden .book-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+@media (prefers-reduced-motion: reduce) { .pd, .pdx.is-on .pd { transform: none; transition: opacity .2s ease, visibility 0s linear .2s; } .pdx.is-on .pd { transition: opacity .2s ease, visibility 0s; } .pd-thumb::before, .pc, .pdx.is-on .pc, .pdx.is-drag .pc, .pc-wash, .pdx.is-drag .pc-wash, .pc-blue, .pdx.is-drag .pc-blue, .pc-part, .pdx.is-drag .pc-part, .pd-loupe { transition: none; } }
+@media print { .pdx { display: none; } }

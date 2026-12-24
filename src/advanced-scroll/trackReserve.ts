@@ -1,4 +1,4 @@
-/** The room the scroll bar keeps clear at the top of the screen.
+/** The room the Whole Book's scroll bar keeps clear at the top of the screen.
  *
  *  The header grows and shrinks with the section title (one line to four, depending on the screen's
  *  width and the text size). The bar must not follow it: it reserves the height of the tallest header
@@ -40,9 +40,10 @@ export function reserveTop(headerHeight: number): number {
  *  copy is removed before this returns, so nothing of it is ever painted. */
 export function measureReserve(header: HTMLElement, titles: Record<string, string>): TrackReserve {
   const host = header.parentElement;
-  const slot = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-doc-title]');
+  const slot = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-book-part]');
   const own = header.getBoundingClientRect().height;
-  if (!host || !slot(header)) return { header: Math.ceil(own), top: reserveTop(own), worstId: null };
+  // A header marked data-fixed-height is one line whatever its title: there is nothing to try.
+  if (!host || !slot(header) || header.hasAttribute('data-fixed-height')) return { header: Math.ceil(own), top: reserveTop(own), worstId: null };
   const copy = header.cloneNode(true) as HTMLElement;
   copy.setAttribute('aria-hidden', 'true');
   copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));

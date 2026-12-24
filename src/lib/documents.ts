@@ -2,13 +2,19 @@
 import type { DocumentSource } from '../engine/schema';
 import { fetchSource } from '../engine/source';
 
-export const PREVIEWS = [
-  { id: 'federalist', short: 'Federalist Papers' },
-  { id: 'kjv', short: 'King James Bible' },
-  { id: 'asv', short: 'American Standard' },
-  { id: 'usc-title-26', short: 'U.S. Code Title 26' },
-  { id: 'usc-title-26-subtitle-a', short: 'Title 26, Subtitle A' },
+/** Page counts as each preview's manifest gives them (tests/previews.test.ts holds the two together). */
+const SHIPPED = [
+  { id: 'federalist', short: 'Federalist Papers', pages: 550 },
+  { id: 'kjv', short: 'King James Bible', pages: 1704 },
+  { id: 'asv', short: 'American Standard Version', pages: 1436 },
+  { id: 'usc-title-26', short: 'U.S. Code Title 26', pages: 4213 },
+  { id: 'usc-title-26-subtitle-a', short: 'Title 26, Subtitle A', pages: 2540 },
 ] as const;
+
+/** Longest first; the first is the one offered. */
+export const PREVIEWS = [...SHIPPED].sort((a, b) => b.pages - a.pages);
+export const DEFAULT_PREVIEW = PREVIEWS[0].id;
+export const previewLabel = (p: { short: string; pages: number }) => `${p.short} (${p.pages.toLocaleString('en-US')} pp)`;
 
 let uploaded: DocumentSource | null = null;
 export const setUploaded = (s: DocumentSource) => { uploaded = s; cache.delete('upload'); };

@@ -1,13 +1,13 @@
 /** One place that decides which long section paints its next slice in each frame. Several sections can
  *  be arriving at once (a drag across a run of heavy ones brings them on one after another), and each
  *  painting a slice of its own in every frame would add up to one long frame. Here only one section is
- *  served per frame, the one the scroll bar points at first, then the earliest in the document, and a frame
+ *  served per frame, the one the scroll bar points at first, then the earliest in the book, and a frame
  *  that ran long gets a single slice next time (see frameBudget). */
 import { frameBudget } from './sectionReach';
 
 export interface StreamJob {
   id: string;
-  /** Place in the document; earlier sections are served first. */
+  /** Place in the book; earlier sections are served first. */
   order: number;
   /** Paint more slices, about `budget` cost's worth and at least one (see frameBudget, slicesWithin). */
   step(budget: number): void;
@@ -24,7 +24,7 @@ export interface StreamQueue {
   size(): number;
 }
 
-/** The job to serve: the focused section's, else the earliest in the document. */
+/** The job to serve: the focused section's, else the earliest in the book. */
 export function pickJob(jobs: Iterable<StreamJob>, focus: string | null): StreamJob | null {
   let best: StreamJob | null = null;
   for (const j of jobs) {

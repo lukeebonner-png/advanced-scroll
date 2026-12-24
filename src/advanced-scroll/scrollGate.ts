@@ -1,4 +1,4 @@
-/** A scroll that is moving through the pages brings up the magnifier; a finger
+/** A scroll that is moving through the pages brings up the Whole Book's page display; a finger
  *  reading its way down the page, or a tiny nudge, does not. Speed is counted in screen heights per
  *  second so it feels the same on any phone, smoothed over recent frames, and has to hold for a
  *  short moment. Two thresholds (a higher one to appear, a lower one to stay) keep it from

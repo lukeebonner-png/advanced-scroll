@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { setUploaded } from '../lib/documents';
 import type { DocumentSource } from '../engine/schema';
 import { ACCEPT, parseFile } from '../parsers';
+import { TopBar } from './TopBar';
 
 const FORMATS = [
   ['.txt', 'Headings found by rule; other stretches labelled by the longest paragraph’s opening sentence'],
@@ -37,8 +38,9 @@ export function UploadPage() {
   }
 
   return (
+    <>
+    <TopBar title="Your own file" back="#/" />
     <main className="sheet">
-      <p><a href="#/">← Home</a></p>
       <h1>Read your own file</h1>
       <p className="badge">Parsed locally in your browser — files never leave your device.</p>
       <label className={`drop${over ? ' over' : ''}`}
@@ -54,7 +56,7 @@ export function UploadPage() {
         <div className="summary" role="status">
           <h2>{done.source.manifest.title}</h2>
           <p>{count(done.source.manifest.pageCount, 'page')} · {count(done.source.manifest.wordCount, 'word')} · {count(done.source.subsectionIndex.length, 'subsection')} · parsed in {done.ms.toLocaleString('en-US')} ms</p>
-          <p><a className="button primary" href="#/read/upload">Open in reader</a></p>
+          <p><a className="btn solid" href="#/read/upload">Open in reader</a></p>
         </div>
       )}
       <h2>Formats</h2>
@@ -64,5 +66,6 @@ export function UploadPage() {
       <p>One object with <code>manifest</code>, <code>scrollMap</code> (one entry per section), <code>subsectionIndex</code> and <code>sections</code>. Places are fractions of the whole: <code>ratio × pageCount</code> is a page.</p>
       <p><a className="button" href="sample.json" download="advanced-scroll-sample.json">Download sample .json</a></p>
     </main>
+    </>
   );
 }

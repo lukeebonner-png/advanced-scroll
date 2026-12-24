@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Chunk, ScrollEntry, SubsectionEntry } from '../src/engine/schema';
+import { PREVIEWS } from '../src/lib/documents';
 import { validateNative } from '../src/parsers/json';
 
 const read = <T>(path: string) => JSON.parse(readFileSync(`public/previews/${path}`, 'utf8')) as T;
@@ -18,4 +19,9 @@ describe.each([['kjv', 1704], ['asv', 1436], ['federalist', 550], ['usc-title-26
     expect(subsectionIndex).toHaveLength(manifest.entryCount);
     expect(subsectionIndex.every(e => e.label && e.pageLabel)).toBe(true);
   });
+});
+
+it('lists the previews longest first, with the manifests’ page counts', () => {
+  for (const p of PREVIEWS) expect(read<{ pageCount: number }>(`${p.id}/manifest.json`).pageCount).toBe(p.pages);
+  expect(PREVIEWS.map(p => p.pages)).toEqual([4213, 2540, 1704, 1436, 550]);
 });

@@ -2,15 +2,15 @@
 
 A variable-speed scroll bar and a magnifying fuzz box for very long documents. One handle crosses 4,213 pages in a stroke; a second box walks them heading by heading. Documents are indexed by fixed rules, with no language models, either at build time or in your browser.
 
-![The landing page with its live preview](docs/screenshots/landing.png)
+![The landing page](docs/screenshots/landing.png)
 
 ![The reader with the scroll bar held and the magnifying fuzz box open](docs/screenshots/reader.png)
 
 ## Features
 
 - **Scroll bar fuzz box.** A grabbable handle that spans the whole document, a live page number, and a soft map of the top divisions while held.
-- **Magnifying fuzz box.** Headings and excerpts near your place, each with its page. It glides at its own pace as you scroll, and dragging its list moves it 1:1 under your finger and takes the document with it. It comes up for a fast scroll (or the **Magnify** button) and fades after about 2 seconds at rest.
-- **Independent toggles.** Either box, both, or neither. Choices are kept in `localStorage`, with text size, theme and fade delay.
+- **Magnifying fuzz box.** Headings and excerpts near your place, each with its page. It glides at its own pace as you scroll, and dragging its list moves it 1:1 under your finger and takes the document with it. It comes up for a fast scroll or a held handle and fades after 1 to 8 seconds at rest (2 by default).
+- **Independent toggles.** Either box, both, or neither. Choices are kept in `localStorage`, with text size, appearance and fade delay.
 - **Chunked reading.** Only a window of sections is mounted; content loads on demand, so long documents open quickly.
 - **Deterministic parsing.** The same input always gives the same index.
 - **Private uploads.** Files are parsed in the browser and never leave your device.
@@ -70,7 +70,7 @@ About page numbers:
 
 ## Look, and the Book of Common Prayer
 
-The typography is inspired by the Book of Common Prayer: EB Garamond (`@fontsource/eb-garamond`, bundled locally), warm book paper, a calm serif hierarchy, hairline rules and a rubric red.
+The typography is inspired by the Book of Common Prayer: EB Garamond (`@fontsource/eb-garamond`, bundled locally), warm book paper, a calm serif hierarchy, hairline rules and a slate blue for controls.
 
 **No text of the 2019 Book of Common Prayer is included.** That book and its New Coverdale Psalter are copyright © 2019 by the Anglican Church in North America, so they are intentionally left out of this MIT repository. If you are authorized to use a copy, you can load your own file in the browser.
 
@@ -83,17 +83,10 @@ src/engine/
   text.ts          heading detection, opening sentences, ellipsis labels
   bookOutline.ts   tidies the heading outline to page level
   source.ts        loads pre-parsed previews
-  pageScrub.ts     thumb position <-> place in the document
-  pageRail.ts      division map beside the bar, labels kept clear of the finger
-  pageLoupe.ts     magnifier layout; continuous mapping of list <-> place
-  glide.ts         smoothing
-  scrollGate.ts    tells a fast scroll from reading
-  sectionReach.ts  extend or replace the mounted window
-  streamQueue.ts   one paint job per frame
-  trackReserve.ts  keeps the header height steady so the bar never shifts
-  pageScroll.ts    the reader's own scrolling frame
+src/advanced-scroll/ the scroll engine, kept identical with Common Prayer's copy (see its README)
+src/lib/adapter.ts   turns a document into what the engine reads
 src/parsers/       the seven browser formats
-src/ui/            Reader, ScrollBarFuzzBox, Magnifier, Contents, pages
+src/ui/            Reader, Contents, pages
 scripts/parse_docs.py   build-time parser for the previews
 ```
 
