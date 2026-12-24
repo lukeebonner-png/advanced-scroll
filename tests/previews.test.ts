@@ -21,7 +21,7 @@ describe.each([['kjv', 1704], ['asv', 1436], ['federalist', 550], ['cfr-title-26
   });
 });
 
-it('lists the previews longest first, with the manifests’ page counts', () => {
+it('lists the previews shortest first, with the manifests’ page counts', () => {
   for (const p of PREVIEWS) expect(read<{ pageCount: number }>(`${p.id}/manifest.json`).pageCount).toBe(p.pages);
-  expect(PREVIEWS.map(p => p.pages)).toEqual([18280, 4213, 2540, 1704, 1436, 608, 550]);
+  expect(PREVIEWS.map(p => p.pages)).toEqual([550, 608, 1436, 1704, 2540, 4213, 18280]);
 });

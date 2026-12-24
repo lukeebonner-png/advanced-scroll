@@ -119,9 +119,9 @@ describe('the Settings top bar names where the back chevron goes', () => {
 
 describe('the preview chooser', () => {
   const page = html(createElement(Landing));
-  it('is one dropdown, longest first, and one Preview button', () => {
+  it('is one dropdown, shortest first, and one Preview button', () => {
     expect([...page.querySelectorAll('option')].map(o => o.textContent)).toEqual([
-      'Title 26 CFR (18,280 pages)', 'U.S. Code Title 26 (4,213 pages)', 'Title 26, Subtitle A (2,540 pages)', 'King James Bible (1,704 pages)', 'American Standard Version (1,436 pages)', 'Moby-Dick (608 pages)', 'Federalist Papers (550 pages)',
+      'Federalist Papers (550 pages)', 'Moby-Dick (608 pages)', 'American Standard Version (1,436 pages)', 'King James Bible (1,704 pages)', 'Title 26, Subtitle A (2,540 pages)', 'U.S. Code Title 26 (4,213 pages)', 'Title 26 CFR (18,280 pages)',
     ]);
     expect(page.querySelectorAll('select')).toHaveLength(1);
     expect([...page.querySelectorAll('button')].map(b => b.textContent)).toEqual(['Preview', 'Share']);
@@ -130,7 +130,7 @@ describe('the preview chooser', () => {
     const sel = page.querySelector('select')!;
     expect(sel.options[sel.selectedIndex].value).toBe('usc-title-26');
     expect(sel.options[sel.selectedIndex].textContent).toBe('U.S. Code Title 26 (4,213 pages)');
-    expect(sel.options[0].value).toBe('cfr-title-26');
+    expect(sel.options[0].value).toBe('federalist');
   });
   it('counts pages in words, singular for one', () => {
     expect(previewLabel({ short: 'One', pages: 1 })).toBe('One (1 page)');

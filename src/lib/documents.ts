@@ -15,8 +15,8 @@ const SHIPPED = [
   { id: 'usc-title-26-subtitle-a', short: 'Title 26, Subtitle A', pages: 2540 },
 ] as const;
 
-/** Longest first. */
-export const PREVIEWS = [...SHIPPED].sort((a, b) => b.pages - a.pages);
+/** Shortest first. */
+export const PREVIEWS = [...SHIPPED].sort((a, b) => a.pages - b.pages);
 /** The one selected in the Home Document dropdown on load. */
 export const DEFAULT_PREVIEW = 'usc-title-26';
 export const previewLabel = (p: { short: string; pages: number }) => `${p.short} (${p.pages.toLocaleString('en-US')} ${p.pages === 1 ? 'page' : 'pages'})`;
