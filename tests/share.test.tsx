@@ -157,9 +157,21 @@ describe('Share button on the Home screen', () => {
 describe('Home screen third feature block', () => {
   it('reads the heading and sentences Luke settled on, with no link in the text', () => {
     const trio = html(createElement(Landing)).querySelectorAll('.trio > div');
-    const third = trio[2];
+    const third = trio[trio.length - 1];
     expect(third.querySelector('h2')?.textContent).toBe('No models, no server, open source');
     expect(third.querySelector('p')?.textContent).toBe('Indexes come from the document’s own structure by fixed rules. Your files never leave your browser. No AI is used. Code available on GitHub.');
     expect(third.querySelector('a')).toBeNull();
+  });
+});
+
+describe('simplified Home screen', () => {
+  it('has the new subtitle and only the centered open-source info block', () => {
+    const page = html(createElement(Landing));
+    expect(page.querySelector('.lede')?.textContent).toBe('Scroll large files in one stroke, or walk them heading by heading.');
+    const blocks = page.querySelectorAll('.trio > div');
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].querySelector('h2')?.textContent).toBe('No models, no server, open source');
+    expect(page.textContent).not.toContain('fuzz box');
+    expect(blocks[0].querySelector('a')).toBeNull();
   });
 });

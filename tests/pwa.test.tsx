@@ -105,15 +105,15 @@ describe('the Install app page', () => {
     expect(page.querySelector('main a, main button')).toBeNull();
     expect(page.querySelectorAll('.install-guide .install-steps')).toHaveLength(4);
   });
-  it('the service worker cache is advanced-scroll-v8', () => {
-    expect(readFileSync('public/sw.js', 'utf8')).toContain("const VERSION = 'v8';");
+  it('the service worker cache is advanced-scroll-v9', () => {
+    expect(readFileSync('public/sw.js', 'utf8')).toContain("const VERSION = 'v9';");
   });
 });
 
 describe('the Home screen Install app button', () => {
   it('sits with Upload your own file and Settings', () => {
     const links = [...html(createElement(Landing)).querySelectorAll('.actions a')].map(a => [a.textContent, a.getAttribute('href')]);
-    expect(links).toEqual([['Upload your own file', '#/upload'], ['Settings', '#/settings'], ['Install app', '#/install']]);
+    expect(links).toEqual([['Upload your file', '#/upload'], ['Settings', '#/settings'], ['Install', '#/install']]);
   });
   it('is hidden when already running installed', async () => {
     Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
@@ -121,7 +121,7 @@ describe('the Home screen Install app button', () => {
     let root: ReturnType<typeof createRoot> | undefined;
     try {
       await act(async () => { root = createRoot(el); root.render(createElement(Landing)); });
-      expect([...el.querySelectorAll('.actions a')].map(a => a.textContent)).toEqual(['Upload your own file', 'Settings']);
+      expect([...el.querySelectorAll('.actions a')].map(a => a.textContent)).toEqual(['Upload your file', 'Settings']);
     } finally {
       act(() => root?.unmount()); el.remove();
       Object.defineProperty(navigator, 'standalone', { value: undefined, configurable: true });
@@ -131,7 +131,7 @@ describe('the Home screen Install app button', () => {
     const el = document.body.appendChild(document.createElement('div'));
     let root: ReturnType<typeof createRoot> | undefined;
     await act(async () => { root = createRoot(el); root.render(createElement(Landing)); });
-    expect([...el.querySelectorAll('.actions a')].map(a => a.textContent)).toEqual(['Upload your own file', 'Settings', 'Install app']);
+    expect([...el.querySelectorAll('.actions a')].map(a => a.textContent)).toEqual(['Upload your file', 'Settings', 'Install']);
     act(() => root?.unmount()); el.remove();
   });
 });
