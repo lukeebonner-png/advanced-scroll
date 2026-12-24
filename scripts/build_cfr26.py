@@ -104,6 +104,29 @@ def plain(el):
     return inline(el)[0]
 
 
+def page_marks(el):
+    """Page breaks (PRTPAGE) inside a consumed element, in document order, split into those before
+    any of its text (the element starts on the new page) and those after text has begun (the new
+    page starts after the element). Breaks inside paragraphs and other inline containers used to be
+    dropped, which left later sections on the previous page."""
+    lead, later = [], []
+    started = False
+
+    def walk(e):
+        nonlocal started
+        if (e.text or "").strip():
+            started = True
+        for c in e:
+            if c.tag == "PRTPAGE":
+                (later if started else lead).append(c.get("P", ""))
+            else:
+                walk(c)
+            if (c.tail or "").strip():
+                started = True
+    walk(el)
+    return lead, later
+
+
 # ------------------------------------------------------------------ page tracking
 class Pages:
     """Printed position of each block: volume offset + place within the volume."""
@@ -156,11 +179,17 @@ class Builder:
         self.raw.append(self.cur)
 
     def block(self, k, el=None, text=None, indent=0, heading_level=None):
+        later = []
         if el is not None:
+            lead, later = page_marks(el)
+            for p in lead:
+                self.pg.marker(p)
             text, spans = inline(el)
         else:
             spans = []
         if not text:
+            for p in later:
+                self.pg.marker(p)
             return
         b = {"k": k, "x": text}
         if indent:
@@ -172,6 +201,14 @@ class Builder:
         self.cur["blocks"].append(b)
         self.cur["marks"].append(self.pg.pos())
         self.stats["blocks"] += 1
+        for p in later:
+            self.pg.marker(p)
+
+    def page_marks_around(self, el, before):
+        """Apply the page breaks inside an element whose text is assembled by the caller."""
+        lead, later = page_marks(el)
+        for p in (lead if before else later):
+            self.pg.marker(p)
 
     # -- generic walker
     SKIP = {"LRH", "RRH", "EAR", "PRTPAGE", "GID", "MID", "PG", "PGHD", "PTHD", "SECHD"}
@@ -214,14 +251,22 @@ class Builder:
         elif t == "GPH":
             self.stats["figures"] += 1
             gid = squash(e.findtext("GID") or "")
+            self.page_marks_around(e, True)
             self.block("note", text=f"[Figure: {gid}]" if gid else "[Figure]")
+            self.page_marks_around(e, False)
         elif t == "MATH":
             self.stats["math"] += 1
+            self.page_marks_around(e, True)
             self.block("note", text="[Formula]")
+            self.page_marks_around(e, False)
         elif t == "LDRWK":
             for fl, fig in zip(e.findall("FL-2"), e.findall("LDRFIG")):
                 a, b = plain(fl), plain(fig)
+                self.page_marks_around(fl, True)
+                self.page_marks_around(fig, True)
                 self.block("row", text=f"{a} · {b}" if b else a)
+                self.page_marks_around(fl, False)
+                self.page_marks_around(fig, False)
         elif t == "SCOL2":
             for li in e.findall("LI"):
                 self.block("li", li, indent=indent + 1)
@@ -266,16 +311,20 @@ class Builder:
             elif c.tag == "BOXHD":
                 cells = [plain(h) for h in c.iter("CHED")]
                 cells = [x for x in cells if x]
+                self.nested_marks(c, True)
                 if cells:
                     self.block("row", text=" · ".join(cells))
+                self.nested_marks(c, False)
             elif c.tag == "ROW":
                 self.pg_scan_direct(c)
                 cells = [plain(x) for x in c.findall("ENT")]
                 while cells and not cells[-1]:
                     cells.pop()
+                self.nested_marks(c, True)
                 if any(cells):
                     self.stats["table_rows"] += 1
                     self.block("row", text=" · ".join(cells))
+                self.nested_marks(c, False)
             elif c.tag == "TNOTE":
                 self.block("note", c)
             else:
@@ -286,6 +335,13 @@ class Builder:
             if c.tag == "PRTPAGE":
                 self.pg.marker(c.get("P", ""))
 
+    def nested_marks(self, e, before):
+        """Page breaks inside the children of e (not e's own direct PRTPAGE children, which the
+        caller handles), for rows whose cells are read with plain()."""
+        for c in e:
+            if c.tag != "PRTPAGE":
+                self.page_marks_around(c, before)
+
     def contents(self, e):
         num = None
         for c in e:
@@ -295,9 +351,13 @@ class Builder:
                 continue
             elif c.tag == "SECTNO":
                 num = plain(c)
+                self.page_marks_around(c, True)
+                self.page_marks_around(c, False)
             elif c.tag == "SUBJECT":
                 s = plain(c)
+                self.page_marks_around(c, True)
                 self.block("note", text=f"{num} {s}".strip() if num else s)
+                self.page_marks_around(c, False)
                 num = None
             elif c.tag in ("SUBPART", "SUBJGRP"):
                 self.contents(c)
@@ -320,7 +380,11 @@ class Builder:
 
     def heading_of(self, e, tag="HD"):
         h = e.find(tag)
-        return plain(h) if h is not None else ""
+        if h is None:
+            return ""
+        for g in h.iter("PRTPAGE"):
+            self.pg.marker(g.get("P", ""))
+        return plain(h)
 
     def leading_markers(self, e):
         for c in e:
@@ -387,6 +451,7 @@ class Builder:
     # -- front and back matter
     def front_matter(self, fm, vol, parts, revised):
         self.pg.front = True
+        self.pg.front_page = 1   # each volume's front matter starts again at page i
         self.open(f"Volume {vol} — Title 26, Internal Revenue ({parts})", 0,
                   before=[(f"Volume {vol}", 0)])
         for c in fm:
@@ -448,11 +513,13 @@ class Builder:
                         name = plain(c)
                         self.cur_sub = True
                     elif c.tag == "CFRID":
+                        self.page_marks_around(c, True)
                         if name is not None:
                             self.block("row", text=f"{name} · {plain(c)}")
                             name = None
                         else:
                             self.block("row", text=plain(c))
+                        self.page_marks_around(c, False)
                 if name is not None:
                     self.block("row", text=name)
             elif part.tag == "TOCTAC":
@@ -480,6 +547,9 @@ class Builder:
                         for g in c:
                             if g.tag == "PRTPAGE":
                                 self.pg.marker(g.get("P", ""))
+                            elif g.tag == "PG":
+                                for q in g.iter("PRTPAGE"):
+                                    self.pg.marker(q.get("P", ""))
                             elif g.tag == "CHAPNO":
                                 self.block("h", g)
                             elif g.tag == "ENTRY":
@@ -506,7 +576,9 @@ class Builder:
                     elif c.tag == "HD":
                         self.block("h", c)
                     elif c.tag == "SUBTITL":
+                        self.page_marks_around(c, True)
                         self.block("noteh", c)
+                        self.page_marks_around(c, False)
                     elif c.tag == "CHAPNO":
                         ch = plain(c)
                         # next SUBJECT sibling
@@ -520,7 +592,11 @@ class Builder:
                     if c.tag == "CHAPNO":
                         subj = kids[i + 1] if i + 1 < len(kids) and kids[i + 1].tag == "SUBJECT" else None
                         s = plain(subj) if subj is not None else ""
+                        if subj is not None:
+                            self.page_marks_around(subj, True)
                         self.block("row", text=f"{plain(c)} · {s}" if s else plain(c))
+                        if subj is not None:
+                            self.page_marks_around(subj, False)
 
     def omb(self, part):
         pend = []
