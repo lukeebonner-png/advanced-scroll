@@ -134,7 +134,7 @@ export function assemble(doc: RawDocument, id = 'upload', wordsPerPage = WORDS_P
   const subsectionIndex = tidyOutline(entries);
   const manifest: DocumentManifest = {
     schemaVersion: SCHEMA_VERSION, id, title: doc.title, ...(doc.author ? { author: doc.author } : {}),
-    source: doc.source, license: doc.license ?? 'Supplied by you; not imported anywhere',
+    source: doc.source, license: doc.license ?? 'Supplied by you; not sent anywhere',
     pageCount, wordCount, sectionCount: sections.length, entryCount: subsectionIndex.length,
     pageLabeling: doc.pageLabeling ?? `Virtual pages of about ${wordsPerPage} words`,
     ...(doc.pageLabels ? { pageLabels: doc.pageLabels } : {}),
