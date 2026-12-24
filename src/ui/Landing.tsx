@@ -9,7 +9,7 @@ export function Landing() {
     <main className="landing">
       <section className="hero">
         <h1>Advanced Scroll</h1>
-        <p className="lede">A variable-speed scroll bar and a magnifying fuzz box for very long documents. Cross four thousand pages in one stroke, or walk them heading by heading.</p>
+        <p className="lede">Cross four thousand pages in one stroke, or walk them heading by heading.</p>
       </section>
       <form className="tile chooser" onSubmit={e => { e.preventDefault(); location.hash = `#/read/${doc}`; }}>
         <label htmlFor="preview-doc">Document</label>
@@ -19,7 +19,7 @@ export function Landing() {
         <button type="submit" className="btn solid">Preview</button>
       </form>
       <p className="actions">
-        <a className="btn" href="#/upload">Read your own file</a>
+        <a className="btn" href="#/upload">Upload your own file</a>
         <a className="btn" href="#/settings">Settings</a>
         {!installed && <a className="btn" href="#/install">Install app</a>}
       </p>

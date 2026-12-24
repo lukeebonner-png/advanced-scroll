@@ -84,9 +84,9 @@ describe('the Install app page', () => {
 });
 
 describe('the Home screen Install app button', () => {
-  it('sits with Read your own file and Settings', () => {
+  it('sits with Upload your own file and Settings', () => {
     const links = [...html(createElement(Landing)).querySelectorAll('.actions a')].map(a => [a.textContent, a.getAttribute('href')]);
-    expect(links).toEqual([['Read your own file', '#/upload'], ['Settings', '#/settings'], ['Install app', '#/install']]);
+    expect(links).toEqual([['Upload your own file', '#/upload'], ['Settings', '#/settings'], ['Install app', '#/install']]);
   });
   it('is hidden when already running installed', async () => {
     Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
@@ -94,7 +94,7 @@ describe('the Home screen Install app button', () => {
     let root: ReturnType<typeof createRoot> | undefined;
     try {
       await act(async () => { root = createRoot(el); root.render(createElement(Landing)); });
-      expect([...el.querySelectorAll('.actions a')].map(a => a.textContent)).toEqual(['Read your own file', 'Settings']);
+      expect([...el.querySelectorAll('.actions a')].map(a => a.textContent)).toEqual(['Upload your own file', 'Settings']);
     } finally {
       act(() => root?.unmount()); el.remove();
       Object.defineProperty(navigator, 'standalone', { value: undefined, configurable: true });
@@ -104,7 +104,7 @@ describe('the Home screen Install app button', () => {
     const el = document.body.appendChild(document.createElement('div'));
     let root: ReturnType<typeof createRoot> | undefined;
     await act(async () => { root = createRoot(el); root.render(createElement(Landing)); });
-    expect([...el.querySelectorAll('.actions a')].map(a => a.textContent)).toEqual(['Read your own file', 'Settings', 'Install app']);
+    expect([...el.querySelectorAll('.actions a')].map(a => a.textContent)).toEqual(['Upload your own file', 'Settings', 'Install app']);
     act(() => root?.unmount()); el.remove();
   });
 });
