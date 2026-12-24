@@ -2,6 +2,7 @@
  *  subsection index and the chunks. Single pass, deterministic. */
 import { tidyOutline } from './bookOutline';
 import { SCHEMA_VERSION, type Block, type Chunk, type DocumentManifest, type DocumentSource, type Level, type ScrollEntry, type Section, type SubsectionEntry, pageLabelAt } from './schema';
+import { titleCase } from '../advanced-scroll/titleCase';
 import { countWords, excerptLabel, truncate } from './text';
 
 export const WORDS_PER_PAGE = 350;
@@ -18,6 +19,7 @@ export interface RawSection {
   pos?: number;
   /** headings known from outside the text (PDF bookmarks, an EPUB contents list) */
   marks?: { label: string; level: Level }[];
+  quiet?: boolean;
 }
 
 export interface RawDocument {
@@ -29,6 +31,10 @@ export interface RawDocument {
   pageCount?: number;
   pageLabels?: string[];
   pageLabeling?: string;
+  /** the headings are enough: quote no sentences in the magnifier */
+  noExcerpts?: boolean;
+  /** quote a sentence only after this many pages without a heading or an earlier quote */
+  excerptGap?: number;
 }
 
 function splitLong(raw: RawSection[], maxWords: number): RawSection[] {
@@ -82,18 +88,21 @@ export function assemble(doc: RawDocument, id = 'upload', wordsPerPage = WORDS_P
     const level = s.level ?? 2;
     const heading = s.heading?.trim() ?? '';
     if (heading) under = heading;
-    sections.push({ id: sid, heading, level, blocks: s.blocks });
+    sections.push({ id: sid, heading, level, blocks: s.blocks, ...(s.quiet ? { quiet: true } : {}) });
     if (heading) entry(sid, truncate(heading, 110).replace(/…$/, heading.length > 110 ? '…' : ''), start, level);
     for (const m of s.marks ?? []) entry(sid, m.label, start, m.level);
 
     // where each block falls, and the paragraphs on each page
     const total = Math.max(1, words[i]);
-    let seen = countWords(heading);
+    let seen = s.quiet ? 0 : countWords(heading);
     const byPage = new Map<number, { pos: number; text: string[] }>();
     for (const b of s.blocks) {
       const pos = start + (seen / total) * Math.max(0, end - start);
       seen += countWords(b.x);
-      if (b.k === 'h') entry(sid, b.x.length > 110 ? truncate(b.x, 110) : b.x, pos, 3);
+      if (b.k === 'h' && !b.q) {
+        const name = b.x.replace(/\s+/g, ' ');
+        entry(sid, name.length > 110 ? truncate(name, 110) : b.c ? titleCase(name) : name, pos, b.l ?? 3);
+      }
       const page = Math.floor(pos);
       let at = byPage.get(page);
       if (!at) byPage.set(page, (at = { pos, text: [] }));
@@ -101,7 +110,10 @@ export function assemble(doc: RawDocument, id = 'upload', wordsPerPage = WORDS_P
     }
     // page-level resolution: a page with no heading gets an excerpt
     for (const [page, at] of byPage) {
-      if (covered.has(page)) continue;
+      if (doc.noExcerpts || covered.has(page)) continue;
+      let near = false;
+      for (let back = 1; back < (doc.excerptGap ?? 1) && !near; back++) near = covered.has(page - back);
+      if (near) continue;
       const label = excerptLabel(at.text);
       if (label) entry(sid, label, at.pos, 3, under || undefined);
     }

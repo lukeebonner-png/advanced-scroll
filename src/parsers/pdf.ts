@@ -1,61 +1,96 @@
-/** PDF: one section per page, so printed page numbers are kept. Bookmarks, when the file has
- *  them, name the places; a page without one is read with the plain-text rules. */
+/** PDF: one section per page, so printed page numbers are kept. This file only asks pdf.js for what
+ *  is on each page; pdfText.ts makes lines of it and pdfLayout.ts reads the document. */
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import type { RawDocument, RawSection } from '../engine/assemble';
+import type { RawDocument } from '../engine/assemble';
 import type { Level } from '../engine/schema';
-import { headingLevel } from '../engine/text';
-import { itemsToParagraphs, type TextItem } from './pdfText';
+import { layoutPdf, type PdfMark, type PdfPage } from './pdfLayout';
+import { GlyphForms, glyphStream, itemsToLines, respace, type TextItem } from './pdfText';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 type Outline = Awaited<ReturnType<pdfjs.PDFDocumentProxy['getOutline']>>;
+type Page = Awaited<ReturnType<pdfjs.PDFDocumentProxy['getPage']>>;
+
+async function bookmarks(pdf: pdfjs.PDFDocumentProxy): Promise<PdfMark[]> {
+  const out: PdfMark[] = [];
+  const walk = async (nodes: Outline | null | undefined, depth: number, group?: string) => {
+    for (const n of nodes ?? []) {
+      const label = n.title.replace(/\s+/g, ' ').trim();
+      try {
+        const dest = typeof n.dest === 'string' ? await pdf.getDestination(n.dest) : n.dest;
+        const ref = dest?.[0];
+        if (ref != null && label) {
+          const page = typeof ref === 'number' ? ref : await pdf.getPageIndex(ref);
+          out.push({ page, label, level: Math.min(3, depth + 1) as Level, group });
+        }
+      } catch { /* a bookmark pointing nowhere is skipped */ }
+      await walk(n.items as Outline, depth + 1, depth === 0 && n.items.length ? label : group);
+    }
+  };
+  await walk(await pdf.getOutline(), 0);
+  return out.sort((a, b) => a.page - b.page);
+}
+
+/** italic (1) and bold (2), from the font's own name */
+function fontStyle(page: Page, name: string, seen: Map<string, number>): number {
+  let style = seen.get(name);
+  if (style === undefined) {
+    style = 0;
+    try {
+      const font = page.commonObjs.get(name) as { name?: string; bold?: boolean; italic?: boolean; black?: boolean };
+      const id = (font.name ?? '').replace(/^[A-Z]{6}\+/, '');
+      if (font.italic || /italic|oblique|[-,]It$|^CMTI/i.test(id)) style |= 1;
+      if (font.bold || font.black || /bold|black|heavy|semibd|demi|^CMBX/i.test(id)) style |= 2;
+      seen.set(name, style);
+    } catch { /* a font never drawn with keeps the plain style */ }
+  }
+  return style;
+}
+
+async function readPage(page: Page, fonts: Map<string, number>, forms: GlyphForms): Promise<PdfPage> {
+  const ops = await page.getOperatorList();
+  const content = await page.getTextContent({ includeMarkedContent: true });
+  const [left, bottom, right, top] = page.view;
+  const items: TextItem[] = [];
+  const marked: boolean[] = [];
+  for (const it of content.items) {
+    if (!('str' in it)) {
+      if (it.type === 'endMarkedContent') marked.pop();
+      else marked.push(!!marked[marked.length - 1] || (it as { tag?: string }).tag === 'Artifact');
+      continue;
+    }
+    const t = it.transform;
+    const x = t[4] - left, y = t[5] - bottom;
+    // sideways text in a side margin (a stamp, a repeated notice) is page furniture
+    const edge = (right - left) * 0.1;
+    if (Math.abs(t[1]) > Math.abs(t[0]) && (x < edge || x > right - left - edge)) continue;
+    // text parked off the page (trim marks, slugs) is not part of it
+    if (x > right - left || y > top - bottom || x + it.width < 0 || y < -1) continue;
+    items.push({ str: it.str, transform: [t[0], t[1], t[2], t[3], x, y], height: it.height, width: it.width, hasEOL: it.hasEOL, artifact: !!marked[marked.length - 1], style: fontStyle(page, it.fontName, fonts) });
+  }
+  return { lines: itemsToLines(respace(items, glyphStream(ops.fnArray, ops.argsArray, pdfjs.OPS, forms))), width: right - left, height: top - bottom };
+}
 
 export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgress?: (done: number, total: number) => void): Promise<RawDocument> {
-  const task = pdfjs.getDocument({ data: new Uint8Array(data) });
+  const task = pdfjs.getDocument({ data: new Uint8Array(data), fontExtraProperties: true });
   try {
     const pdf = await task.promise;
-    const marks = new Map<number, { label: string; level: Level }[]>();
-    const walk = async (nodes: Outline | null | undefined, depth: number) => {
-      for (const n of nodes ?? []) {
-        try {
-          const dest = typeof n.dest === 'string' ? await pdf.getDestination(n.dest) : n.dest;
-          const ref = dest?.[0];
-          if (ref != null) {
-            const page = typeof ref === 'number' ? ref : await pdf.getPageIndex(ref);
-            const list = marks.get(page) ?? [];
-            list.push({ label: n.title.replace(/\s+/g, ' ').trim(), level: Math.min(3, depth + 1) as Level });
-            marks.set(page, list);
-          }
-        } catch { /* a bookmark pointing nowhere is skipped */ }
-        await walk(n.items as Outline, depth + 1);
-      }
-    };
-    await walk(await pdf.getOutline(), 0);
-    const hasOutline = marks.size > 0;
-    const labels = await pdf.getPageLabels();
-    const sections: RawSection[] = [];
-    let chars = 0;
+    const fonts = new Map<string, number>(), forms = new GlyphForms();
+    const pages: PdfPage[] = [];
+    let lines = 0;
     for (let i = 0; i < pdf.numPages; i++) {
       const page = await pdf.getPage(i + 1);
-      const content = await page.getTextContent();
-      const paras = itemsToParagraphs(content.items.filter(x => 'str' in x) as TextItem[]);
+      const read = await readPage(page, fonts, forms);
       page.cleanup();
-      chars += paras.join('').length;
-      const here = marks.get(i);
-      const blocks = paras.map(x => ({ k: !hasOutline && headingLevel(x) !== null && x.length < 80 && !/^\d+$/.test(x) ? 'h' as const : 'p' as const, x }));
-      sections.push({ pos: i, heading: here?.[0].label, level: here?.[0].level ?? 2, marks: here?.slice(1), blocks: blocks.length ? blocks : [{ k: 'p', x: '' }] });
+      lines += read.lines.length;
+      pages.push(read);
       onProgress?.(i + 1, pdf.numPages);
     }
-    if (!chars) throw new Error('This PDF has no text layer (scanned or image-only). OCR is not part of v1.');
+    if (!lines) throw new Error('This PDF has no text layer (scanned or image-only). OCR is not part of v1.');
     const meta = await pdf.getMetadata().catch(() => null);
     const info = (meta?.info ?? {}) as { Title?: string; Author?: string };
-    return {
-      title: info.Title?.trim() || fallbackTitle, author: info.Author?.trim() || undefined,
-      source: 'PDF file', sections, pageCount: pdf.numPages,
-      pageLabels: labels ?? undefined,
-      pageLabeling: labels ? 'The PDF’s own page labels' : 'PDF page numbers',
-    };
+    return layoutPdf(pages, { fallbackTitle, title: info.Title, author: info.Author, labels: await pdf.getPageLabels(), bookmarks: await bookmarks(pdf), smallCaps: forms.smallCaps() });
   } finally {
     await task.destroy();
   }

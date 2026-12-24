@@ -7,7 +7,7 @@ import {
   REPLACE_DWELL_MS, usePlace, useReadingFeed, gateForSensitivity, type JumpOpts, type PlaceFeed, type ScrubTarget,
 } from '../advanced-scroll';
 import { pageLabelAt, type DocumentSource, type Section } from '../engine/schema';
-import { buildModel, unitAt } from '../lib/adapter';
+import { buildModel, mapLines, takeModel, unitAt } from '../lib/adapter';
 import { useSettings } from '../lib/settings';
 import { savedPage, savePage } from '../lib/place';
 import { Contents } from './Contents';
@@ -43,12 +43,14 @@ function Title({ feed, headings, fallback }: { feed: PlaceFeed; headings: Record
   return <h1 className="grow" data-book-part>{(section && headings[section]) || fallback}</h1>;
 }
 
-export function Reader({ source, docId, menu }: { source: DocumentSource; docId: string; menu?: (contents: () => void) => React.ReactNode }) {
+export function Reader({ source, docId, menu, onReady }: { source: DocumentSource; docId: string; menu?: (contents: () => void) => React.ReactNode; onReady?: (error?: string) => void }) {
   const { manifest, scrollMap, subsectionIndex } = source;
   const settings = useSettings();
   const narrow = useNarrow();
   const pageCount = manifest.pageCount;
-  const model = useMemo(() => buildModel(scrollMap, subsectionIndex, pageCount, manifest.title, narrow), [scrollMap, subsectionIndex, pageCount, manifest.title, narrow]);
+  // read again when the screen crosses the narrow line, not on every change a phone's toolbars make
+  const lines = useMemo(() => mapLines(window.innerHeight), [narrow]);
+  const model = useMemo(() => takeModel(scrollMap, narrow, lines) ?? buildModel(scrollMap, subsectionIndex, pageCount, manifest.title, narrow, lines), [scrollMap, subsectionIndex, pageCount, manifest.title, narrow, lines]);
   const { units, starts } = model;
   const n = units.length;
   const costs = useMemo(() => units.map(u => u.cost), [units]);
@@ -59,6 +61,10 @@ export function Reader({ source, docId, menu }: { source: DocumentSource; docId:
   const winRef = useRef<Win | null>(null);
   const [error, setError] = useState('');
   const [toc, setToc] = useState(false);
+  /** the open contents list has taken over the advanced scroll (and the #book-scroll id) */
+  const [tocAdvanced, setTocAdvanced] = useState(false);
+  const onTocAdvanced = useCallback((on: boolean) => setTocAdvanced(on), []);
+  const frame = useRef<HTMLDivElement>(null);
   const sections = useRef(new Map<number, Section>());
   const chunkLoads = useRef(new Map<string, Promise<void>>());
   const painted = useRef<(() => void)[]>([]);
@@ -189,6 +195,13 @@ export function Reader({ source, docId, menu }: { source: DocumentSource; docId:
 
   useEffect(() => feed.subscribe(() => { const p = Number(feed.get().page); if (p) savePage(docId, p); }), [feed, docId]);
 
+  // Tell the Preview loading bar when the opening pages are painted, or could not be loaded.
+  const readyTold = useRef(false);
+  useEffect(() => {
+    if (!onReady || readyTold.current) return;
+    if (win || error) { readyTold.current = true; onReady(win ? undefined : error); }
+  }, [win, error, onReady]);
+
   // Extend the window as either end comes near.
   useEffect(() => {
     let raf = 0;
@@ -196,7 +209,8 @@ export function Reader({ source, docId, menu }: { source: DocumentSource; docId:
       raf = 0;
       const w = winRef.current;
       if (!w || busy.current) return;
-      const host = document.documentElement.classList.contains('book-bar-hidden') ? document.getElementById(BOOK_SCROLL_ID)! : document.documentElement;
+      const locked = document.documentElement.classList.contains('book-bar-hidden') || frame.current?.dataset.tocReleased === '1';
+      const host = locked && frame.current ? frame.current : document.documentElement;
       const y = pageScrollY(), view = host.clientHeight;
       const down = w.hi < n - 1 && host.scrollHeight - y - view < EDGE_PX;
       const up = w.lo > 0 && y < EDGE_PX;
@@ -226,8 +240,8 @@ export function Reader({ source, docId, menu }: { source: DocumentSource; docId:
 
   return (
     <>
-      <div id={BOOK_SCROLL_ID} className="book-scroll">
-        <header className="appbar bookbar" data-fixed-height>
+      <div ref={frame} id={BOOK_SCROLL_ID} className="book-scroll">
+        <header className={tocAdvanced ? 'appbar bookbar toc-behind' : 'appbar bookbar'} data-fixed-height>
           <div className="appbar-in">
             <a className="app-back" href="#/" aria-label="Back" onClick={e => { if (history.state?.app) { e.preventDefault(); history.back(); } }}><BackIcon /></a>
             <Title feed={feed} headings={model.headings} fallback={manifest.title} />
@@ -255,11 +269,11 @@ export function Reader({ source, docId, menu }: { source: DocumentSource; docId:
           </article>
         </main>
       </div>
-      {display && (
+      {display && !tocAdvanced && (
         <PageDisplay titles={model.titles} headTitles={model.headings} reading={feed} scrub={units} outline={model.outline} onJump={jumpTo}
           bar={settings.scrollbar} map={settings.scrollbar} magnify={settings.magnifier} fastAutoShow={settings.fastAutoShow} gateConfig={gateForSensitivity(settings.sensitivity)} idleMs={settings.fadeSec * 1000} formatPage={formatPage} />
       )}
-      {toc && <Contents entries={subsectionIndex} pos={Number(feed.get().page ?? 1) - 1} pageCount={pageCount} onClose={() => setToc(false)} onPick={p => { setToc(false); void goToPage(Math.min(pageCount, Math.floor(p) + 1)); }} />}
+      {toc && <Contents entries={subsectionIndex} pos={Number(feed.get().page ?? 1) - 1} pageCount={pageCount} onClose={() => setToc(false)} onAdvanced={onTocAdvanced} onPick={p => { setToc(false); void goToPage(Math.min(pageCount, Math.floor(p) + 1)); }} />}
     </>
   );
 }

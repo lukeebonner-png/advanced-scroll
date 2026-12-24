@@ -175,6 +175,24 @@ th { white-space: nowrap; font-weight: 600; }
 .doc .noteh { font-variant-caps: all-small-caps; letter-spacing: .1em; text-align: center; }
 .doc .note { font-size: .86em; color: var(--ink-2); }
 .doc .pre { white-space: pre-wrap; font-size: .86em; }
+/* PDF: set as the source page set it */
+.doc h4.set { font-variant-caps: normal; letter-spacing: 0; text-align: left; font-weight: 400; }
+.doc .z2 { font-size: 1.34em; }
+.doc .z1 { font-size: 1.12em; }
+.doc .zs { font-size: .84em; }
+.doc .sc, .doc h4.set.sc { font-variant-caps: small-caps; letter-spacing: .08em; }
+.doc .spaced, .doc h4.set.spaced { letter-spacing: .08em; }
+.doc .al-c { text-align: center; text-wrap: balance; }
+.doc h4.set.al-c { text-align: center; }
+.doc .al-r { text-align: right; }
+.doc .br { white-space: pre-line; }
+.doc .split { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1em; }
+.doc .split .flush { margin-left: auto; text-align: right; }
+/* a page number stays on its title's last line */
+.doc .split.folio { flex-wrap: nowrap; align-items: flex-end; }
+.doc .first-in { text-indent: 1.5em; }
+.doc p:has(+ .tight), .doc h4:has(+ .tight) { margin-bottom: 0; }
+.doc h4.set.tight { margin-top: 0; }
 .title-page { text-align: center; padding: 1rem 0; border-bottom: 1px solid var(--rule); }
 .title-page .small { font-size: .8em; color: var(--ink-2); }
 .the-end { text-align: center; color: var(--ink-2); }
@@ -304,3 +322,23 @@ html.book-bar-hidden .book-scroll .pg-n { display: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .inline-pill-link { background: color-mix(in srgb, var(--app) 16%, transparent); } }
 @media (hover: hover) { :root[data-theme="dark"] .inline-pill-link:hover { background: color-mix(in srgb, var(--app) 26%, transparent); } }
 @media (hover: hover) and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .inline-pill-link:hover { background: color-mix(in srgb, var(--app) 26%, transparent); } }
+
+/* ---------- a long contents list with advanced scroll ---------- */
+.drawer.toc-advanced { z-index: 40; }
+.drawer-head.toc-head { position: relative; flex: none; top: auto; }
+.toc-scroll { flex: 1 1 auto; min-height: 0; }
+.toc-wrap { width: 100%; max-width: 35rem; margin: 0 auto; padding: 4px 16px 2rem; }
+.toc-group { margin: 0; }
+.toc-line .toc { display: flex; }
+
+/* Preview loading bar: real progress while a preview opens. */
+.load-screen { background: var(--paper); }
+.load-screen.over-reader { position: fixed; inset: 0; z-index: 40; overflow: auto; padding-top: 45px; }
+.load-progress { max-width: 26rem; margin: 18vh auto 0; padding: 0 0.5rem; font-family: var(--app-font); color: var(--ink-2); }
+.load-stage { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0 0 0.5rem; font-size: 15px; color: var(--ink); }
+.load-pct { font-variant-numeric: tabular-nums; color: var(--app); font-weight: 600; }
+.load-track { height: 6px; border-radius: 3px; background: var(--app-soft); border: 1px solid var(--app-line); overflow: hidden; }
+.load-fill { height: 100%; background: var(--app); border-radius: 3px; transition: width 120ms linear; }
+.load-meta { margin: 0.5rem 0 0; font-size: 13px; min-height: 1.2em; font-variant-numeric: tabular-nums; }
+.load-actions { text-align: center; }
+@media (prefers-reduced-motion: reduce) { .load-fill { transition: none; } }

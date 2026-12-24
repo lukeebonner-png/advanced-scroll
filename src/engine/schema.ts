@@ -19,6 +19,26 @@ export interface Block {
   n?: string;
   /** indent depth */
   i?: number;
+  /* the rest is how the source page set it (PDF only) */
+  /** centred or flush right */
+  a?: 'c' | 'r';
+  /** text set flush right on the same line */
+  r?: string;
+  /** that right-hand text is in small capitals */
+  rc?: 1;
+  /** type size beside the body text: -1 smaller, 1 larger, 2 much larger */
+  z?: -1 | 1 | 2;
+  /** small capitals; letter-spaced */
+  c?: 1;
+  w?: 1;
+  /** follows the block above with no space; first line indented */
+  t?: 1;
+  fi?: 1;
+  /** styled stretches of x, bits: 1 italic, 2 bold, 4 small capitals */
+  s?: [number, number, number][];
+  /** for a heading: its level in the magnifier, or q to leave it out */
+  l?: Level;
+  q?: 1;
 }
 
 /** 0 a top division, 1 a chapter or part, 2 a section, 3 a subsection. */
@@ -30,6 +50,8 @@ export interface Section {
   heading: string;
   level: Level;
   blocks: Block[];
+  /** the heading names the place but is not printed again: the text already shows it */
+  quiet?: boolean;
 }
 
 export interface Chunk { id: string; sections: Section[] }

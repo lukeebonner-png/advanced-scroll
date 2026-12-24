@@ -20,6 +20,8 @@ export function validateNative(data: unknown): NativeDocument {
   const level = (o: Obj, at: string) => { if (![0, 1, 2, 3].includes(o.level as number)) fail(`${at}.level must be 0, 1, 2 or 3`); };
 
   const root = obj(data, 'the file');
+  const missing = ['manifest', 'scrollMap', 'subsectionIndex', 'sections'].filter(k => root[k] === undefined);
+  if (missing.length) fail(`it has no ${missing.join(', ')}. A .json upload must be in the Advanced Scroll native schema (see the sample on the Upload page)`);
   const m = obj(root.manifest, 'manifest');
   if (m.schemaVersion !== SCHEMA_VERSION) fail(`manifest.schemaVersion must be ${SCHEMA_VERSION}`);
   for (const k of ['id', 'title', 'source', 'license', 'pageLabeling']) str(m, k, 'manifest');
@@ -40,6 +42,17 @@ export function validateNative(data: unknown): NativeDocument {
       const b = obj(bv, `${at}.blocks[${j}]`);
       str(b, 'x', `${at}.blocks[${j}]`);
       if (!(BLOCK_KINDS as readonly unknown[]).includes(b.k)) fail(`${at}.blocks[${j}].k must be one of ${BLOCK_KINDS.join(', ')}`);
+      // optional fields the reader draws from
+      const bat = `${at}.blocks[${j}]`;
+      if (b.i !== undefined) num(b, 'i', bat, 0, 20);
+      for (const k of ['n', 'r']) if (b[k] !== undefined) str(b, k, bat);
+      if (b.s !== undefined) {
+        const end = (b.x as string).length;
+        arr(b.s, `${bat}.s`).forEach((sv, n) => {
+          const ok = Array.isArray(sv) && sv.length === 3 && sv.every(v => Number.isInteger(v)) && sv[0] >= 0 && sv[0] <= sv[1] && sv[1] <= end;
+          if (!ok) fail(`${bat}.s[${n}] must be [start, end, style] within the text`);
+        });
+      }
     });
   });
 
@@ -73,7 +86,13 @@ export function validateNative(data: unknown): NativeDocument {
 
 export function parseNative(text: string): DocumentSource {
   let data: unknown;
-  try { data = JSON.parse(text); } catch (e) { throw new SchemaError(`Not valid JSON: ${(e as Error).message}`); }
+  try { data = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (e) {
+    const message = (e as Error).message;
+    // some browsers give only a character position; say which line that is
+    const at = /position (\d+)/.exec(message);
+    const where = at && !/line \d+/.test(message) ? ` (line ${text.slice(0, Number(at[1])).split('\n').length})` : '';
+    throw new SchemaError(`Not valid JSON: ${message}${where}`);
+  }
   const d = validateNative(data);
   // one chunk holds everything, whatever chunking the file was written with
   const scrollMap = d.scrollMap.map(e => ({ ...e, chunkId: 'all' }));

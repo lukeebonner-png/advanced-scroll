@@ -147,7 +147,7 @@ describe('Upload page link field', () => {
 describe('the link limits page', () => {
   let host: HTMLDivElement | null = null;
   afterEach(() => { host?.remove(); host = null; location.hash = ''; });
-  it('opens at #/url-limits, leads with the upside of PDF links, and goes back Home', async () => {
+  it('opens at #/url-limits, leads with the upside of document links, and goes back Home', async () => {
     const { App } = await import('../src/App');
     location.hash = '#/url-limits';
     host = document.createElement('div'); document.body.append(host);
@@ -158,10 +158,9 @@ describe('the link limits page', () => {
     expect(host.querySelector('h1')?.textContent).toBe('Loading from a link');
     const heads = [...host.querySelectorAll('.url-limits section h2')].map(h => h.textContent);
     expect(heads).toEqual([
-      'Links to PDFs are especially useful here',
-      'Why some links won’t load',
-      'How common that is',
-      'Web pages aren’t browsed live',
+      'Opening documents straight from a link',
+      'Why some links won’t load, and how common blocking is',
+      'Web page links open one page, not the live site',
       'If a link is blocked',
       'Link rules and supported formats',
     ]);

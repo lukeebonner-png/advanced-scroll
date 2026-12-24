@@ -28,6 +28,9 @@ SOURCES = {
 
 SPLIT_PAGES = 3
 PER_PAGE = 4
+#: mirrors EXCERPT_GAP in src/parsers/structure.ts: in a document with headings, quote a sentence only
+#: after this many pages without a heading or an earlier quote.
+EXCERPT_GAP = 6
 CHUNK_BYTES = 220_000
 
 # ---------------------------------------------------------------- text rules (mirror text.ts)
@@ -110,6 +113,7 @@ def assemble(meta, raw, page_count=None, words_per_page=350):
             end = raw[i + 1]["pos"] if i + 1 < len(raw) else page_count
             s["span"] = max(0.0, end - s["pos"])
     raw = split_long(raw, int(per_page * SPLIT_PAGES))
+    gap = EXCERPT_GAP if sum((1 if s.get("heading") else 0) + sum(b["k"] == "h" for b in s["blocks"]) for s in raw) >= 3 else 1
     words = [sum(count_words(b["x"]) for b in s["blocks"]) + count_words(s.get("heading", "")) for s in raw]
 
     starts, before = [], 0
@@ -151,7 +155,7 @@ def assemble(meta, raw, page_count=None, words_per_page=350):
             if b["k"] != "h":
                 at[1].append(b["x"])
         for page, (pos, text) in by_page.items():
-            if page in covered:
+            if page in covered or any(page - back in covered for back in range(1, gap)):
                 continue
             label = excerpt_label(text)
             if label:

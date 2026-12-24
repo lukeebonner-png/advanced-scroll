@@ -105,8 +105,8 @@ describe('the Install app page', () => {
     expect(page.querySelector('main a, main button')).toBeNull();
     expect(page.querySelectorAll('.install-guide .install-steps')).toHaveLength(4);
   });
-  it('the service worker cache is advanced-scroll-v13', () => {
-    expect(readFileSync('public/sw.js', 'utf8')).toContain("const VERSION = 'v13';");
+  it('the service worker cache is advanced-scroll-v14', () => {
+    expect(readFileSync('public/sw.js', 'utf8')).toContain("const VERSION = 'v14';");
   });
 });
 

@@ -6,7 +6,6 @@ import { readSettings, DEFAULTS } from '../src/lib/settings';
 import { parseHtml } from '../src/parsers/html';
 import { parseNative, SchemaError, validateNative } from '../src/parsers/json';
 import { parseMarkdown } from '../src/parsers/markdown';
-import { itemsToParagraphs } from '../src/parsers/pdfText';
 import { parseText } from '../src/parsers/txt';
 import sample from '../public/sample.json';
 
@@ -47,12 +46,8 @@ describe('structured formats', () => {
     const d = parseHtml('<title>T</title><h1>One</h1><script>alert(1)</script><p>a <b>b</b></p><h2>Two</h2><table><tr><td>x</td><td>y</td></tr></table>', 'x');
     expect(d.title).toBe('T');
     expect(d.sections.map(s => s.heading)).toEqual(['One', 'Two']);
-    expect(d.sections[0].blocks).toEqual([{ k: 'p', x: 'a b' }]);
+    expect(d.sections[0].blocks).toEqual([{ k: 'p', x: 'a b', s: [[2, 3, 2]] }]);
     expect(d.sections[1].blocks).toEqual([{ k: 'row', x: 'x · y' }]);
-  });
-  it('joins pdf lines into paragraphs', () => {
-    const item = (str: string, y: number) => ({ str, height: 10, transform: [1, 0, 0, 1, 0, y], hasEOL: true });
-    expect(itemsToParagraphs([item('A hyphen-', 700), item('ated word.', 688), item('New paragraph.', 650)])).toEqual(['A hyphenated word.', 'New paragraph.']);
   });
 });
 

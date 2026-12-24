@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildScrub } from '../src/advanced-scroll/pageScrub';
 import { buildRail } from '../src/advanced-scroll/pageRail';
 import type { DocumentManifest, ScrollEntry, SubsectionEntry } from '../src/engine/schema';
-import { buildModel, pageBreaks, unitAt, MAX_PARTS } from '../src/lib/adapter';
+import { buildModel, pageBreaks, unitAt, DEFAULT_LINES } from '../src/lib/adapter';
 import { PREVIEWS } from '../src/lib/documents';
 
 const read = <T>(path: string) => JSON.parse(readFileSync(`public/previews/${path}`, 'utf8')) as T;
@@ -28,8 +28,8 @@ describe.each(PREVIEWS.map(p => p.id))('%s', id => {
     expect(u.start).toBeLessThanOrEqual(Math.ceil(m.pageCount / 2));
     expect(u.end).toBeGreaterThanOrEqual(Math.ceil(m.pageCount / 2));
   });
-  it('keeps the map readable', () => {
-    expect(buildRail(model.units).parts.length).toBeLessThanOrEqual(MAX_PARTS + 1);
+  it('keeps the map readable: no more names than the screen has lines for', () => {
+    expect(buildRail(model.units).parts.length).toBeLessThanOrEqual(DEFAULT_LINES);
   });
 });
 

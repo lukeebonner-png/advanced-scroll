@@ -8,6 +8,7 @@ import { isSavedId, openSaved, SAVED_PREFIX } from './saved';
 const SHIPPED = [
   { id: 'cfr-title-26', short: 'Title 26 CFR', pages: 18280 },
   { id: 'federalist', short: 'Federalist Papers', pages: 550 },
+  { id: 'moby-dick', short: 'Moby-Dick', pages: 608 },
   { id: 'kjv', short: 'King James Bible', pages: 1704 },
   { id: 'asv', short: 'American Standard Version', pages: 1436 },
   { id: 'usc-title-26', short: 'U.S. Code Title 26', pages: 4213 },

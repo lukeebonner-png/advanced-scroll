@@ -1,7 +1,7 @@
 /* Advanced Scroll service worker: keeps the light app shell available offline.
    The preview documents under previews/ are never precached and never stored here; they load
    from the network as usual. Uploaded files stay in the page and never pass through this worker. */
-const VERSION = 'v13';
+const VERSION = 'v14';
 const CACHE = 'advanced-scroll-' + VERSION;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
