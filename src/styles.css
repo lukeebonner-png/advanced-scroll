@@ -296,3 +296,11 @@ html.book-bar-hidden .book-scroll .pg-n { display: none; }
 .saved-title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .saved-origin { flex: none; font-size: .72rem; color: var(--ink-2); }
 .saved-remove { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--app-line); border-radius: 999px; background: var(--paper); color: var(--ink-2); font: 600 13px var(--app-font); cursor: pointer; }
+
+/* Home: Option 5, the soft slate pill for "limits apply" (no parentheses, no underline). */
+.inline-pill-link { display: inline-block; padding: 0 6px 1px; border-radius: 6px; background: color-mix(in srgb, var(--app) 9%, transparent); color: var(--app); font: inherit; font-weight: 500; line-height: 1.25; text-decoration: none; white-space: nowrap; }
+@media (hover: hover) { .inline-pill-link:hover { background: color-mix(in srgb, var(--app) 16%, transparent); } }
+:root[data-theme="dark"] .inline-pill-link { background: color-mix(in srgb, var(--app) 16%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .inline-pill-link { background: color-mix(in srgb, var(--app) 16%, transparent); } }
+@media (hover: hover) { :root[data-theme="dark"] .inline-pill-link:hover { background: color-mix(in srgb, var(--app) 26%, transparent); } }
+@media (hover: hover) and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .inline-pill-link:hover { background: color-mix(in srgb, var(--app) 26%, transparent); } }

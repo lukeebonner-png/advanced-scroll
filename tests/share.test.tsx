@@ -162,15 +162,15 @@ describe('Home screen third feature block', () => {
     const ps = third.querySelectorAll('p');
     expect(ps).toHaveLength(2);
     expect(ps[0].textContent).toBe('Indexes come from the document’s own structure by fixed rules. Your files never leave your browser. No AI is used. Code available on GitHub for easy integration into your own projects.');
-    expect(ps[1].textContent).toBe('Uploading your file accepts PDF, EPUB, DOCX, TXT, MD, HTML, JSON, and website URL (limits apply).');
+    expect(ps[1].textContent).toBe('Uploading your file accepts PDF, EPUB, DOCX, TXT, MD, HTML, JSON, and website URL limits apply.');
     expect(ps[0].querySelector('a')).toBeNull();
-    expect(ps[1].querySelector('a')?.textContent).toBe('(limits apply)');
+    expect(ps[1].querySelector('a')?.textContent).toBe('limits apply');
     expect(readFileSync('src/styles.css', 'utf8')).toMatch(/\.trio p \+ p \{ margin-top: calc\(3px \+ 0\.71em\); \}/);
     const links = third.querySelectorAll('a');
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute('href')).toBe('#/url-limits');
-    expect(links[0].textContent).toBe('(limits apply)');
-    expect(links[0].className).toBe('inline-link');
+    expect(links[0].textContent).toBe('limits apply');
+    expect(links[0].className).toBe('inline-pill-link');
   });
 });
 
