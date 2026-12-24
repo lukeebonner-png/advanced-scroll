@@ -1,0 +1,41 @@
+{
+  "name": "advanced-scroll",
+  "version": "1.0.0",
+  "description": "Variable-speed scroll bar and magnifying fuzz box with deterministic document parsing",
+  "license": "MIT",
+  "author": "Luke Bonner",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "parse": "python3 scripts/parse_docs.py"
+  },
+  "dependencies": {
+    "@fontsource/eb-garamond": "^5.3.1",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^31.3.0",
+    "typescript": "~5.9",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lukeebonner-png/advanced-scroll.git"
+  }
+}

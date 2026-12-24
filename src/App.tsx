@@ -1,0 +1,22 @@
+/** Hash routes, so the built site works from any static folder. */
+import { useEffect, useRef, useState } from 'react';
+import { Landing } from './ui/Landing';
+import { ReaderPage } from './ui/ReaderPage';
+import { SettingsPage } from './ui/SettingsPage';
+import { UploadPage } from './ui/UploadPage';
+
+export function App() {
+  const [hash, setHash] = useState(location.hash);
+  const reading = useRef('#/');
+  useEffect(() => {
+    const on = () => { setHash(location.hash); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  const [, page = '', id = ''] = hash.split('/');
+  if (page !== 'settings') reading.current = hash || '#/';
+  if (page === 'read' && id) return <ReaderPage id={decodeURIComponent(id)} />;
+  if (page === 'upload') return <UploadPage />;
+  if (page === 'settings') return <SettingsPage back={reading.current} />;
+  return <Landing />;
+}

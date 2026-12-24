@@ -1,0 +1,68 @@
+import { useState } from 'react';
+import { setUploaded } from '../lib/documents';
+import type { DocumentSource } from '../engine/schema';
+import { ACCEPT, parseFile } from '../parsers';
+
+const FORMATS = [
+  ['.txt', 'Headings found by rule; other stretches labelled by the longest paragraph’s opening sentence'],
+  ['.pdf', 'Printed page labels kept; bookmarks used when present'],
+  ['.md, .markdown', '#, ## and ### headings'],
+  ['.epub', 'Reading order, contents list and headings'],
+  ['.html, .htm', 'h1 to h6 headings'],
+  ['.docx', 'Heading 1 to 3 styles'],
+  ['.json', 'Advanced Scroll native schema, loaded as it stands'],
+];
+
+const count = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+
+export function UploadPage() {
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState<{ source: DocumentSource; ms: number; name: string } | null>(null);
+  const [over, setOver] = useState(false);
+
+  async function take(file: File | undefined) {
+    if (!file) return;
+    setError(''); setDone(null); setBusy(`Reading ${file.name}…`);
+    const t = performance.now();
+    try {
+      const source = await parseFile(file, (a, b) => setBusy(`Reading ${file.name}: page ${a} of ${b}`));
+      setUploaded(source);
+      setDone({ source, ms: Math.round(performance.now() - t), name: file.name });
+    } catch (e) {
+      setError((e as Error).message || 'That file could not be read.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  return (
+    <main className="sheet">
+      <p><a href="#/">← Home</a></p>
+      <h1>Read your own file</h1>
+      <p className="badge">Parsed locally in your browser — files never leave your device.</p>
+      <label className={`drop${over ? ' over' : ''}`}
+        onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+        onDrop={e => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files[0]); }}>
+        <strong>Drop a file here, or choose one</strong>
+        <span>.txt · .pdf · .md / .markdown · .epub · .html / .htm · .docx · .json</span>
+        <input type="file" accept={ACCEPT} disabled={!!busy} onChange={e => { void take(e.target.files?.[0]); e.target.value = ''; }} />
+      </label>
+      {busy && <p className="loading" role="status">{busy}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {done && (
+        <div className="summary" role="status">
+          <h2>{done.source.manifest.title}</h2>
+          <p>{count(done.source.manifest.pageCount, 'page')} · {count(done.source.manifest.wordCount, 'word')} · {count(done.source.subsectionIndex.length, 'subsection')} · parsed in {done.ms.toLocaleString('en-US')} ms</p>
+          <p><a className="button primary" href="#/read/upload">Open in reader</a></p>
+        </div>
+      )}
+      <h2>Formats</h2>
+      <table><tbody>{FORMATS.map(([f, how]) => <tr key={f}><th scope="row">{f}</th><td>{how}</td></tr>)}</tbody></table>
+      <p className="small">Not in v1: scanned or image-only PDFs (they need OCR), legacy .doc, RTF, ODT and LaTeX.</p>
+      <h2>Native JSON</h2>
+      <p>One object with <code>manifest</code>, <code>scrollMap</code> (one entry per section), <code>subsectionIndex</code> and <code>sections</code>. Places are fractions of the whole: <code>ratio × pageCount</code> is a page.</p>
+      <p><a className="button" href="sample.json" download="advanced-scroll-sample.json">Download sample .json</a></p>
+    </main>
+  );
+}

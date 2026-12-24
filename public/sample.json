@@ -1,0 +1,143 @@
+{
+ "manifest": {
+  "schemaVersion": 1,
+  "id": "sample",
+  "title": "A Short Sample",
+  "source": "Markdown file",
+  "license": "MIT sample",
+  "pageCount": 4,
+  "wordCount": 85,
+  "sectionCount": 4,
+  "entryCount": 4,
+  "pageLabeling": "Virtual pages of about 25 words",
+  "chunks": [
+   {
+    "id": "c0",
+    "path": "chunks/c0.json",
+    "firstSection": 0,
+    "sectionCount": 4
+   }
+  ]
+ },
+ "scrollMap": [
+  {
+   "id": "s1",
+   "heading": "A Short Sample",
+   "label": "A Short Sample",
+   "pageIndex": 0,
+   "pageLabel": "1",
+   "scrollRatio": 0,
+   "renderCost": 1,
+   "chunkId": "c0",
+   "level": 1
+  },
+  {
+   "id": "s2",
+   "heading": "On long documents",
+   "label": "On long documents",
+   "pageIndex": 0,
+   "pageLabel": "1",
+   "scrollRatio": 0.0352941,
+   "renderCost": 2,
+   "chunkId": "c0",
+   "level": 2
+  },
+  {
+   "id": "s3",
+   "heading": "On the native schema",
+   "label": "On the native schema",
+   "pageIndex": 1,
+   "pageLabel": "2",
+   "scrollRatio": 0.4470588,
+   "renderCost": 2,
+   "chunkId": "c0",
+   "level": 2
+  },
+  {
+   "id": "s4",
+   "heading": "Places",
+   "label": "Places",
+   "pageIndex": 3,
+   "pageLabel": "4",
+   "scrollRatio": 0.7647059,
+   "renderCost": 2,
+   "chunkId": "c0",
+   "level": 3
+  }
+ ],
+ "subsectionIndex": [
+  {
+   "id": "s1",
+   "label": "A Short Sample",
+   "pageIndex": 0,
+   "pageLabel": "1",
+   "ratio": 0,
+   "level": 1
+  },
+  {
+   "id": "s2",
+   "label": "On long documents",
+   "pageIndex": 0,
+   "pageLabel": "1",
+   "ratio": 0.0352941,
+   "level": 2
+  },
+  {
+   "id": "s3",
+   "label": "On the native schema",
+   "pageIndex": 1,
+   "pageLabel": "2",
+   "ratio": 0.4470588,
+   "level": 2
+  },
+  {
+   "id": "s4",
+   "label": "Places",
+   "pageIndex": 3,
+   "pageLabel": "4",
+   "ratio": 0.7647059,
+   "level": 3
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "heading": "A Short Sample",
+   "level": 1,
+   "blocks": []
+  },
+  {
+   "id": "s2",
+   "heading": "On long documents",
+   "level": 2,
+   "blocks": [
+    {
+     "k": "p",
+     "x": "A long document asks two things of its reader: to move quickly, and to know where one is. A scroll bar answers the first, and a list of headings answers the second."
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "heading": "On the native schema",
+   "level": 2,
+   "blocks": [
+    {
+     "k": "p",
+     "x": "This file holds a manifest, a scroll map, a subsection index and the sections themselves. Edit any of it and load it again."
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "heading": "Places",
+   "level": 3,
+   "blocks": [
+    {
+     "k": "p",
+     "x": "Every place is a fraction of the whole document, and that fraction times the page count is a page."
+    }
+   ]
+  }
+ ]
+}
